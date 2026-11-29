@@ -260,14 +260,21 @@ export PRESSURE_VESSEL_FILESYSTEMS_RW=/dev/input
 export SDL_JOYSTICK_DISABLE_UDEV=1 SDL_JOYSTICK_HIDAPI_STEAMXBOX=0
 unset SteamVirtualGamepadInfo_Proton EnableConfiguratorSupport \
   SDL_GAMECONTROLLER_ALLOW_STEAM_VIRTUAL_GAMEPAD SDL_GAMECONTROLLER_IGNORE_DEVICES LD_PRELOAD
-# winebus loads SDL3 with Proton's own libraries first on the search path.
-# Say so in the log when it cannot, before the game runs with no controller
+# winebus opens SDL2 (sdl2-compat, which loads SDL3) with Proton's own
+# libraries first on the search path. Say so in the log when its controller
+# start fails, before the game runs with no controller
 # (packages/controller-sdl3.nix).
 if [[ "$os" == windows ]]; then
   proton_libs="$KORRI_PROTON_CACHYOS/files/lib/$(uname -m)-linux-gnu"
-  if ! sdl_error=$(LD_LIBRARY_PATH="$proton_libs:$LD_LIBRARY_PATH" "$fhs" python3 -c \
-    'import ctypes; ctypes.CDLL("libSDL3.so.0")' 2>&1 7>&-); then
-    say "controllers will not work: winebus cannot load SDL3 with this Proton: ${sdl_error##*$'\n'}"
+  # shellcheck disable=SC2016
+  if ! sdl_error=$(LD_LIBRARY_PATH="$proton_libs:$LD_LIBRARY_PATH" "$fhs" python3 -c '
+import ctypes, sys
+sdl = ctypes.CDLL("libSDL2-2.0.so.0")
+sdl.SDL_GetError.restype = ctypes.c_char_p
+if sdl.SDL_Init(0x2000 | 0x1000) != 0:
+    sys.exit("SDL_Init: %s" % sdl.SDL_GetError().decode())
+' 2>&1 7>&-); then
+    say "controllers will not work: winebus cannot start SDL with this Proton: ${sdl_error##*$'\n'}"
   fi
 fi
 export LIBGL_DRIVERS_PATH=/run/opengl-driver/lib/dri

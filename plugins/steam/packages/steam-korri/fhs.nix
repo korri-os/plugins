@@ -8,6 +8,8 @@
   executableName ? "steam-arm64-fhs",
   runScript ? "${helpers}/bin/steam-guest-run",
   extraMultiPkgs ? (_: [ ]),
+  # The SDL2 that Proton's winebus opens (libSDL2-2.0.so.0), per package set.
+  sdl2 ? (p: p.sdl2-compat),
   # Also the 32-bit build of every `multiPkgs` library (x86_64 only).
   multiArch ? false,
 }:
@@ -87,7 +89,7 @@ pkgs.buildFHSEnv {
       openssl
       pango
       pipewire
-      sdl2-compat
+      (sdl2 p)
       sqlite
       udev
       vulkan-loader
