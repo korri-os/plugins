@@ -554,6 +554,9 @@ flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
           contract = pluginContract;
         };
         korri-steam-source = import ../plugins/steam/packages/check.nix { inherit pkgs; };
+        korri-steam-controller-sdl3 = import ../plugins/steam/packages/controller-sdl3-check.nix {
+          inherit pkgs;
+        };
         # ADR 0083: the engine host's tests with the public empty map. The
         # private map's build and tests run only on aka.
         korri-steam-engine-host = import ../plugins/steam/packages/engine-check.nix {

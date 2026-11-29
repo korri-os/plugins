@@ -121,6 +121,7 @@ lib.genAttrs (builtins.attrNames libretroPackages) (_: retroarch)
     ++ [
       "korri-steam-package"
       "korri-steam-source"
+      "korri-steam-controller-sdl3"
       "korri-steam-declaration"
     ];
   # The Steam plugin's engine host on its own (ADR 0083), as the plugin ships it.

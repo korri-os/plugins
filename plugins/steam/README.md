@@ -331,6 +331,8 @@ host"). The map file is in no repository and in no published closure.
 
 Checks: `korri-steam-engine-host` (rustfmt, unit tests, clippy and the
 `engine_map_missing` start with the empty map), `korri-steam-source` (the
-session program's tests), `korri-steam-declaration` and `korri-steam-package`.
+session program's tests), `korri-steam-controller-sdl3` (the FHS's SDL3
+links only the C library, so no Proton's libraries can break controllers),
+`korri-steam-declaration` and `korri-steam-package`.
 The aarch64 cross-builds with the public and the private maps run on aka
 (`korri-steam-host-aarch64`), as does the native x86_64 host with the private map.
