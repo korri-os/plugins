@@ -1,0 +1,10 @@
+StorePath: /nix/store/hcmd15lijycf1g5qd599dl5nxcji8p1d-korri-plugin
+URL: https://github.com/korri-os/plugins/releases/download/build-0229a2f19967-steam-engine-16/162clzvwv40gxkpzg906dfmsbsbs4jqi1y8q0qa0jnkmfahap9x4.nar.xz
+Compression: xz
+FileHash: sha256:162clzvwv40gxkpzg906dfmsbsbs4jqi1y8q0qa0jnkmfahap9x4
+FileSize: 5820
+NarHash: sha256:0snr9rkngdgicmbzf713jm9mdq4kx8brqlim9bb9a49jx59w71ap
+NarSize: 17480
+References: 0zdqarzdkn6j7xp1hjjz3qn4ady2bx3w-steam-legacycompat-unpack is37v57rw4yfxqln1qsf0nyr0w092x7m-korri-steam-host ss2l212mg09jbg0qc785qgcmj3bs3ad1-steam-session y878ilm2x3gb3d5m6d0l8lrgn241kqh2-steam-engine-session
+Deriver: 2my8g60ljqqfp22p1kjw0nnc24ga0l75-korri-plugin.drv
+Sig: korri-plugins-1:t6xM7HuLGj/crrvWe0ZuYD3CMXpPv+skneDCTLsWeogommWbwRnU2K3dSYKV1oyQE4/28ntJ4UFwclFmfS61AQ==

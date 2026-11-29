@@ -1,0 +1,10 @@
+StorePath: /nix/store/iaylhj1kaa12h02jzym5xcj93ylnhlyv-korri-controller-sdl3-3.4.18-lib
+URL: https://github.com/korri-os/plugins/releases/download/build-0229a2f19967-steam-engine-16/0432hxk51d4fkxgg8c43060xpwv4mhr2c491gps2mc6i5g2aw06r.nar.xz
+Compression: xz
+FileHash: sha256:0432hxk51d4fkxgg8c43060xpwv4mhr2c491gps2mc6i5g2aw06r
+FileSize: 818812
+NarHash: sha256:00b091lg7y5ddbxbnbisdnm0vx4s8c87bxf8b5w2jgr02wba769n
+NarSize: 3162520
+References: nhphqkv18x8fpf3flz0bsm1h554pawn7-glibc-2.44-57
+Deriver: 40m4zm6szml5f83hsymp4xl3iq1znl8f-korri-controller-sdl3-3.4.18.drv
+Sig: korri-plugins-1:LQsCrsiCSMKyLPUfQRKFcuZdlhaADflYw19tFr4hwzB9YdS2SSi1W8si0L/2+HLyFy9SECUR4g19rIiix6O0AQ==
