@@ -1,0 +1,10 @@
+StorePath: /nix/store/hj6mllf3jjaazqvqyl9lawdqpjjfkhpw-korri-controller-sdl2-compat-2.32.74
+URL: https://github.com/korri-os/plugins/releases/download/build-ba1f3d058a1e-steam-engine-17/1wds82jb72akya2nsjlxc4bkbxxa7mxb5xghkpnx0dkdlpqm10cn.nar.xz
+Compression: xz
+FileHash: sha256:1wds82jb72akya2nsjlxc4bkbxxa7mxb5xghkpnx0dkdlpqm10cn
+FileSize: 184592
+NarHash: sha256:1bgs4ddzgw1dfqijj3hrmjixp52kzj26xy3q8ah0psag9j2a0lk0
+NarSize: 950944
+References: 7a2cjhcgzyym5zaz6m4fksw47qvm150w-gcc-16.2.0-lib hj6mllf3jjaazqvqyl9lawdqpjjfkhpw-korri-controller-sdl2-compat-2.32.74 pqyiidz5mi73wv5f91d48s9plcqyj5bz-glibc-2.44-57 yawpsmjc3bynw99m9afcibyi1vdndyjd-korri-controller-sdl3-3.4.18-lib
+Deriver: qjd7fw5jzgqba8xbvhwqxxvx0s02wkxj-korri-controller-sdl2-compat-2.32.74.drv
+Sig: korri-plugins-1:34EIhFpAChT9CqwybnYEkhVr9vbXqRfk2VQ34JP/+PESaCkPQtJSX+LwHrmEm5BWSq4dbripVjfbZQyZxaIoDg==

@@ -1,74 +1,74 @@
 {
   "latest": {
-    "@korri:fex": "build-0229a2f19967-steam-engine-16",
-    "@korri:proton": "build-0229a2f19967-steam-engine-16",
-    "@korri:steam": "build-0229a2f19967-steam-engine-16"
+    "@korri:fex": "build-ba1f3d058a1e-steam-engine-17",
+    "@korri:proton": "build-ba1f3d058a1e-steam-engine-17",
+    "@korri:steam": "build-ba1f3d058a1e-steam-engine-17"
   },
   "records": [
     {
       "archive_sha256": "3e40319b4628c55c5759c1f75e7bb53416caf36bb7af96239b2324f00a2856a1",
-      "archive_url": "https://github.com/korri-os/plugins/releases/download/build-0229a2f19967-steam-engine-16/korri-plugin-f4b88e9a79c2dcaf9b136829590bcc72b5fe1bf1bd62836d3218927400df738d-build-0229a2f19967-steam-engine-16-aarch64-linux.tar",
+      "archive_url": "https://github.com/korri-os/plugins/releases/download/build-ba1f3d058a1e-steam-engine-17/korri-plugin-f4b88e9a79c2dcaf9b136829590bcc72b5fe1bf1bd62836d3218927400df738d-build-ba1f3d058a1e-steam-engine-17-aarch64-linux.tar",
       "description": "FEX x86 emulation runtime: its configuration and the pinned x86 rootfs.",
       "platform": "aarch64-linux",
       "plugin_id": "@korri:fex",
       "publicKey": "korri-plugins-1:qlK5Mgb3dYhF76WC4jGhrvL+CHsU93De7GpBFtrXb98=",
-      "release_version": "build-0229a2f19967-steam-engine-16",
+      "release_version": "build-ba1f3d058a1e-steam-engine-17",
       "store_path": "/nix/store/msc1ghsk2xkfjlijjpmmq70i4bbv6d0y-korri-plugin",
       "title": "FEX"
     },
     {
       "archive_sha256": "78c23bcae3d05bde54a245106421480e11fc735d0feb68006f266d93dcd995d9",
-      "archive_url": "https://github.com/korri-os/plugins/releases/download/build-0229a2f19967-steam-engine-16/korri-plugin-f4b88e9a79c2dcaf9b136829590bcc72b5fe1bf1bd62836d3218927400df738d-build-0229a2f19967-steam-engine-16-x86_64-linux.tar",
+      "archive_url": "https://github.com/korri-os/plugins/releases/download/build-ba1f3d058a1e-steam-engine-17/korri-plugin-f4b88e9a79c2dcaf9b136829590bcc72b5fe1bf1bd62836d3218927400df738d-build-ba1f3d058a1e-steam-engine-17-x86_64-linux.tar",
       "description": "FEX x86 emulation runtime: its configuration and the pinned x86 rootfs.",
       "platform": "x86_64-linux",
       "plugin_id": "@korri:fex",
       "publicKey": "korri-plugins-1:qlK5Mgb3dYhF76WC4jGhrvL+CHsU93De7GpBFtrXb98=",
-      "release_version": "build-0229a2f19967-steam-engine-16",
+      "release_version": "build-ba1f3d058a1e-steam-engine-17",
       "store_path": "/nix/store/syrm6sgdnlv9l0a4ggs0z9b0vscyacj5-korri-plugin",
       "title": "FEX"
     },
     {
       "archive_sha256": "7ed567007be161453284803a437ab38d86bbc422b2458e52a439698e5374c153",
-      "archive_url": "https://github.com/korri-os/plugins/releases/download/build-0229a2f19967-steam-engine-16/korri-plugin-bf8a2e7ae8b462321f88a44a74ed79b6b5e2edaedaf2c69beb5db1833dc59d94-build-0229a2f19967-steam-engine-16-aarch64-linux.tar",
+      "archive_url": "https://github.com/korri-os/plugins/releases/download/build-ba1f3d058a1e-steam-engine-17/korri-plugin-bf8a2e7ae8b462321f88a44a74ed79b6b5e2edaedaf2c69beb5db1833dc59d94-build-ba1f3d058a1e-steam-engine-17-aarch64-linux.tar",
       "description": "Proton compatibility tools: the pinned Proton-CachyOS build for this device.",
       "platform": "aarch64-linux",
       "plugin_id": "@korri:proton",
       "publicKey": "korri-plugins-1:qlK5Mgb3dYhF76WC4jGhrvL+CHsU93De7GpBFtrXb98=",
-      "release_version": "build-0229a2f19967-steam-engine-16",
+      "release_version": "build-ba1f3d058a1e-steam-engine-17",
       "store_path": "/nix/store/4096cani8za77vxhbpbgf7sspfz61wz0-korri-plugin",
       "title": "Proton"
     },
     {
       "archive_sha256": "e821e051dba0a400435b55f00450b24416f80e7c7963810e67380e91b9457def",
-      "archive_url": "https://github.com/korri-os/plugins/releases/download/build-0229a2f19967-steam-engine-16/korri-plugin-bf8a2e7ae8b462321f88a44a74ed79b6b5e2edaedaf2c69beb5db1833dc59d94-build-0229a2f19967-steam-engine-16-x86_64-linux.tar",
+      "archive_url": "https://github.com/korri-os/plugins/releases/download/build-ba1f3d058a1e-steam-engine-17/korri-plugin-bf8a2e7ae8b462321f88a44a74ed79b6b5e2edaedaf2c69beb5db1833dc59d94-build-ba1f3d058a1e-steam-engine-17-x86_64-linux.tar",
       "description": "Proton compatibility tools: the pinned Proton-CachyOS build for this device.",
       "platform": "x86_64-linux",
       "plugin_id": "@korri:proton",
       "publicKey": "korri-plugins-1:qlK5Mgb3dYhF76WC4jGhrvL+CHsU93De7GpBFtrXb98=",
-      "release_version": "build-0229a2f19967-steam-engine-16",
+      "release_version": "build-ba1f3d058a1e-steam-engine-17",
       "store_path": "/nix/store/2x6bz1f3jhb3s7j0p354js65q7xsch6r-korri-plugin",
       "title": "Proton"
     },
     {
-      "archive_sha256": "30f010d3de45be9edcf6b2d9b8e62f62b4af27b0e39a5975efa0b4c1dcc3f12d",
-      "archive_url": "https://github.com/korri-os/plugins/releases/download/build-0229a2f19967-steam-engine-16/korri-plugin-23115467c957d591834e001e3bf49396555fff118952ec4694bd79b3f7c4b29d-build-0229a2f19967-steam-engine-16-aarch64-linux.tar",
+      "archive_sha256": "23214ffe73073c653ea0dd1f5772acf8343dae150dec893728571a92cc12a54b",
+      "archive_url": "https://github.com/korri-os/plugins/releases/download/build-ba1f3d058a1e-steam-engine-17/korri-plugin-23115467c957d591834e001e3bf49396555fff118952ec4694bd79b3f7c4b29d-build-ba1f3d058a1e-steam-engine-17-aarch64-linux.tar",
       "description": "Runs Steam content through the native session program.",
       "platform": "aarch64-linux",
       "plugin_id": "@korri:steam",
       "publicKey": "korri-plugins-1:qlK5Mgb3dYhF76WC4jGhrvL+CHsU93De7GpBFtrXb98=",
-      "release_version": "build-0229a2f19967-steam-engine-16",
-      "store_path": "/nix/store/hcmd15lijycf1g5qd599dl5nxcji8p1d-korri-plugin",
+      "release_version": "build-ba1f3d058a1e-steam-engine-17",
+      "store_path": "/nix/store/0shqap3g3lkqiqrdd8wn21w4syvii1fm-korri-plugin",
       "title": "Steam"
     },
     {
-      "archive_sha256": "188cfffc681335789cb085556b4cb8baf42be3becde5bb9ecc5f676e7fe3e230",
-      "archive_url": "https://github.com/korri-os/plugins/releases/download/build-0229a2f19967-steam-engine-16/korri-plugin-23115467c957d591834e001e3bf49396555fff118952ec4694bd79b3f7c4b29d-build-0229a2f19967-steam-engine-16-x86_64-linux.tar",
+      "archive_sha256": "afc6d07a6bc2ca0476df7b832f69f99fde2bfe22f1f06b1153fb0b6785cf434d",
+      "archive_url": "https://github.com/korri-os/plugins/releases/download/build-ba1f3d058a1e-steam-engine-17/korri-plugin-23115467c957d591834e001e3bf49396555fff118952ec4694bd79b3f7c4b29d-build-ba1f3d058a1e-steam-engine-17-x86_64-linux.tar",
       "description": "Runs Steam content through the native session program.",
       "platform": "x86_64-linux",
       "plugin_id": "@korri:steam",
       "publicKey": "korri-plugins-1:qlK5Mgb3dYhF76WC4jGhrvL+CHsU93De7GpBFtrXb98=",
-      "release_version": "build-0229a2f19967-steam-engine-16",
-      "store_path": "/nix/store/r2zvjmi31ki7ip3wd5gpmzharw297nfb-korri-plugin",
+      "release_version": "build-ba1f3d058a1e-steam-engine-17",
+      "store_path": "/nix/store/xjbgq2ikhhp6x2mgwj50s28vcc64fp6c-korri-plugin",
       "title": "Steam"
     }
   ]

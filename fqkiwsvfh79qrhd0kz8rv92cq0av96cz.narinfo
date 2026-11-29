@@ -1,0 +1,10 @@
+StorePath: /nix/store/fqkiwsvfh79qrhd0kz8rv92cq0av96cz-korri-steam-host
+URL: https://github.com/korri-os/plugins/releases/download/build-ba1f3d058a1e-steam-engine-17/0h69xnafa5xapxlpvvz99bgdhh3vs0mr1adrwx8pndavkdlagk4k.nar.xz
+Compression: xz
+FileHash: sha256:0h69xnafa5xapxlpvvz99bgdhh3vs0mr1adrwx8pndavkdlagk4k
+FileSize: 3572
+NarHash: sha256:0alj7qa841lj41c6sf2q5qk12wphbyi15i7l5dza781pinflhxh4
+NarSize: 8704
+References: 3g4cpzjazywyd0bkgygqx8d4jh31rnw8-acl-2.4.0-bin 3jplw390ifmb9rc4kfv9vvxdfi33mrnq-findutils-4.11.0 czx7cscpnqqmc9nwmbpnv2zcvck64mmf-bash-5.3p20 i7d1is6ha5q8ag7zdg70j0z9i7k25maz-util-linux-2.42.4-bin m2ar7c5ylhgg8vp7dfdx9bhjfvki5xdg-coreutils-9.12 njjk4acr0hicvhrbj58jsdda0pzccp9w-steam-vdf-settings p9shvds9rvlnym1m7ncw6kinn6wq2bni-korri-steam-host-0.1.0 rcf5298cvcwchnpf3ia9j1caxadsf8zw-korri-steam-engine-fhs
+Deriver: gv7zf9rf0jnj5pa62l8x5kaa7j3sr51a-korri-steam-host.drv
+Sig: korri-plugins-1:oKGnjh7HlPof2J35JJkKHTKw3i+VeE85Bfs3X+Ip+8Fk8ZohIOi8BwMV6Zrt3y3Njzy5eTg/NlgGFYrWSsnAAg==
