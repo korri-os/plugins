@@ -22,7 +22,14 @@
 //!                      remote changes, AutoCloud launch pass); a conflict runs
 //!                      that pass alone. When Steam reports another device's
 //!                      pending operation instead, `cloud_pending` and the
-//!                      launch waits for an answer (pending.rs)
+//!                      launch waits for an answer (pending.rs). In session
+//!                      mode the launch sync then holds before `sync_finished`:
+//!                      `sync_held` (kind launch), and the game waits until
+//!                      korrid has written the game's settings and sends
+//!                      `release` (ADR 0101). A launch with no Steam Cloud or
+//!                      offline holds at once. With no `release` within
+//!                      HOLD_TIMEOUT the sync ends `hold_expired` and no game
+//!                      starts
 //!   retry <appid>      the answer: evaluate and ask Steam again
 //!   play-anyway <appid>
 //!                      the answer: download with `ignore pending`, Valve's
@@ -30,7 +37,14 @@
 //!   exited <appid>     RunAutoCloudOnAppExit, start the queue, evaluate, upload,
 //!                      then save_export. With nothing to upload the job still
 //!                      ends with one upload call, whose end sends Steam the
-//!                      exit notice (korri#595)
+//!                      exit notice (korri#595). In session mode, when Steam
+//!                      Cloud runs for the app, the exit sync first holds:
+//!                      `sync_held` (kind exit), and no engine call runs until
+//!                      korrid has restored the one-launch values and sends
+//!                      `release` (ADR 0101). An implied `exited` holds too
+//!   release <appid>    korrid's go-ahead for the app's held sync:
+//!                      `sync_released`, then the launch sync ends or the exit
+//!                      sync starts
 //!   sync <appid>       evaluate and upload
 //!   install <appid>    InstallApp (also the update of an installed app), progress
 //!   uninstall <appid>  UninstallApp
@@ -484,6 +498,8 @@ enum Command {
     Refused(Refusal),
     /// The person's answer to a launch's pending remote operation.
     Answer(u32, Answer),
+    /// korrid's go-ahead for the app's held launch or exit sync (ADR 0101).
+    Release(u32),
 }
 
 /// What the person chose when another device's save had not finished
@@ -520,9 +536,11 @@ enum Refusal {
     GameFailed,
     /// The session could not copy the Steam Linux Runtime it runs Proton in.
     RuntimeMissing,
+    /// The launch sync's hold ended with no `release` from korrid.
+    SettingsNotApplied,
 }
 impl Refusal {
-    const ALL: [Refusal; 9] = [
+    const ALL: [Refusal; 10] = [
         Refusal::SessionBusy,
         Refusal::SigninTimeout,
         Refusal::InstallTimeout,
@@ -532,6 +550,7 @@ impl Refusal {
         Refusal::GameFilesMissing,
         Refusal::GameFailed,
         Refusal::RuntimeMissing,
+        Refusal::SettingsNotApplied,
     ];
     fn name(self) -> &'static str {
         match self {
@@ -544,6 +563,7 @@ impl Refusal {
             Refusal::GameFilesMissing => "game_files_missing",
             Refusal::GameFailed => "game_failed",
             Refusal::RuntimeMissing => "runtime_missing",
+            Refusal::SettingsNotApplied => "settings_not_applied",
         }
     }
     /// The words the person sees; the same as the session program's own
@@ -563,6 +583,10 @@ impl Refusal {
             Refusal::GameFailed => "Steam engine: the game stopped right after it started",
             Refusal::RuntimeMissing => {
                 "Steam engine: the Steam Linux Runtime could not be prepared"
+            }
+            // ADR 0101: the game starts only after korrid wrote its settings.
+            Refusal::SettingsNotApplied => {
+                "Steam engine: Korri did not apply the game's settings in time"
             }
         }
     }
@@ -621,6 +645,7 @@ fn parse_command(line: &str) -> Result<Option<Command>, CommandError> {
         "resolve" => |id| Command::Cloud(CloudCommand::Resolve(id, false)),
         "retry" => |id| Command::Answer(id, Answer::Retry),
         "play-anyway" => |id| Command::Answer(id, Answer::PlayAnyway),
+        "release" => Command::Release,
         "shutdown" => return bare(Command::Shutdown),
         "signin-qr" => return bare(Command::SigninQr),
         "signout" => return bare(Command::Signout),
@@ -913,6 +938,10 @@ const POLL_INTERVAL: Duration = Duration::from_millis(250);
 // returns (cloud3-evidence.txt). One second only covers the unexpected case.
 const START_GRACE: Duration = Duration::from_secs(1);
 const JOB_TIMEOUT: Duration = Duration::from_secs(600);
+/// ADR 0101: a held launch sync waits this long for korrid's `release`, then
+/// ends `hold_expired` and the session program starts no game. korrid only
+/// writes a few config files there.
+const HOLD_TIMEOUT: Duration = Duration::from_secs(30);
 // The game waits for the launch job; this limit lets it start anyway.
 const DEFAULT_LAUNCH_TIMEOUT: Duration = Duration::from_secs(120);
 const LAUNCH_TIMEOUT_VARIABLE: &str = "KORRI_STEAM_LAUNCH_SYNC_SECONDS";
@@ -1223,6 +1252,79 @@ struct SyncJob {
     /// Launch: the person chose "Play anyway"; the download ignores pending
     /// operations and the log is not read again.
     ignore_pending: bool,
+    /// Session mode: the job waits for korrid's `release` (ADR 0101).
+    held: Option<Held>,
+}
+/// A sync that waits for korrid (ADR 0101). korrid writes a game's settings
+/// after Steam downloads the cloud copy, and restores one-launch values
+/// before Steam uploads it, so Steam Cloud never carries them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Held {
+    /// The launch sync ended with `result`; the game waits until korrid has
+    /// written the game's settings.
+    Launch {
+        result: &'static str,
+        state: Option<u32>,
+        since: Instant,
+    },
+    /// The exit sync makes no engine call until korrid has restored the
+    /// one-launch values.
+    Exit { since: Instant },
+}
+impl Held {
+    fn kind(self) -> JobKind {
+        match self {
+            Held::Launch { .. } => JobKind::Launch,
+            Held::Exit { .. } => JobKind::Exit,
+        }
+    }
+    /// A launch waits HOLD_TIMEOUT; an exit waits as long as any exit sync.
+    fn expired(self, now: Instant) -> bool {
+        match self {
+            Held::Launch { since, .. } => now.duration_since(since) > HOLD_TIMEOUT,
+            Held::Exit { since } => now.duration_since(since) > JOB_TIMEOUT,
+        }
+    }
+}
+/// Session mode holds every launch sync that lets the game start, also with
+/// no Steam Cloud or offline: korrid writes the settings there in every case.
+/// A conflict starts no game, so it ends as before.
+fn holds_launch(hold: bool, kind: JobKind, result: &str) -> bool {
+    hold && kind == JobKind::Launch && result != "conflict"
+}
+/// The exit sync holds only when Steam Cloud runs for the app. With no cloud
+/// or offline nothing is uploaded, and the exit ends at once, as before.
+fn holds_exit(hold: bool, offline: bool, allowed: bool) -> bool {
+    hold && !offline && allowed
+}
+fn held_event(appid: u32, kind: JobKind) -> String {
+    format!(
+        r#"{{"event":"sync_held","appid":{appid},"kind":"{}"}}"#,
+        kind.name()
+    )
+}
+/// The end of a job with `result`. A launch sync in session mode holds for
+/// korrid's `release` instead of finishing. True when the job holds.
+fn end_job(
+    out: &mut File,
+    appid: u32,
+    job: &mut SyncJob,
+    hold: bool,
+    result: &'static str,
+    state: Option<u32>,
+    now: Instant,
+) -> Result<bool, String> {
+    if !holds_launch(hold, job.kind, result) {
+        Cloud::finish(out, appid, job, result, state)?;
+        return Ok(false);
+    }
+    json(out, &held_event(appid, JobKind::Launch))?;
+    job.held = Some(Held::Launch {
+        result,
+        state,
+        since: now,
+    });
+    Ok(true)
 }
 struct RemoteStorage {
     object: Object,
@@ -1406,6 +1508,8 @@ struct Cloud {
     /// Engine offline logon: no cloud call can work (the sync job requires logon
     /// state 4 and a clear offline-mode flag), so commands report "offline".
     offline: bool,
+    /// Session mode: launch and exit syncs hold for korrid (ADR 0101).
+    hold: bool,
 }
 impl Cloud {
     fn finish(
@@ -1458,6 +1562,45 @@ impl Cloud {
             ),
         )
     }
+    /// korrid's go-ahead (ADR 0101). A held launch sync ends with the result
+    /// it held, so the session program starts the game; a held exit sync
+    /// makes its first engine calls now. With no hold it changes nothing.
+    fn release(&mut self, out: &mut File, appid: u32) -> Result<(), String> {
+        let Some(held) = self.jobs.get(&appid).and_then(|job| job.held) else {
+            return json(
+                out,
+                &format!(r#"{{"event":"release_ignored","appid":{appid}}}"#),
+            );
+        };
+        json(
+            out,
+            &format!(
+                r#"{{"event":"sync_released","appid":{appid},"kind":"{}"}}"#,
+                held.kind().name()
+            ),
+        )?;
+        match held {
+            Held::Launch { result, state, .. } => {
+                if let Some(job) = self.jobs.remove(&appid) {
+                    Self::finish(out, appid, &job, result, state)?;
+                }
+            }
+            Held::Exit { .. } => {
+                for &call in first_calls(JobKind::Exit) {
+                    self.storage.call(call, appid);
+                    Self::call_event(out, call.name(), appid)?;
+                }
+                if let Some(job) = self.jobs.get_mut(&appid) {
+                    let now = Instant::now();
+                    job.held = None;
+                    job.started = now;
+                    job.next_poll = now;
+                    job.awaiting_start_until = Some(now + START_GRACE);
+                }
+            }
+        }
+        Ok(())
+    }
     fn start(&mut self, out: &mut File, command: CloudCommand) -> Result<(), String> {
         let appid = command.appid();
         let now = Instant::now();
@@ -1477,7 +1620,7 @@ impl Cloud {
                 kind.name()
             ),
         )?;
-        let job = SyncJob {
+        let mut job = SyncJob {
             kind,
             started: now,
             next_poll: now,
@@ -1488,13 +1631,17 @@ impl Cloud {
             log_mark: None,
             asking: false,
             ignore_pending: false,
+            held: None,
         };
         if self.offline {
             // No cloud call can run offline; the saves still change.
             if kind == JobKind::Launch {
                 self.saves.export(out, appid, "launch")?;
             }
-            Self::finish(out, appid, &job, "offline", None)?;
+            if end_job(out, appid, &mut job, self.hold, "offline", None, now)? {
+                self.jobs.insert(appid, job);
+                return Ok(());
+            }
             if kind == JobKind::Exit {
                 self.saves.export(out, appid, "exit")?;
             }
@@ -1509,7 +1656,19 @@ impl Cloud {
             ),
         )?;
         if !cloud_allowed(account, app) {
-            return Self::finish(out, appid, &job, "cloud_disabled", None);
+            if end_job(out, appid, &mut job, self.hold, "cloud_disabled", None, now)? {
+                self.jobs.insert(appid, job);
+            }
+            return Ok(());
+        }
+        if kind == JobKind::Exit && holds_exit(self.hold, self.offline, cloud_allowed(account, app))
+        {
+            // No engine call before korrid's restore: RunAutoCloudOnAppExit
+            // and the queue start can already upload.
+            json(out, &held_event(appid, kind))?;
+            job.held = Some(Held::Exit { since: now });
+            self.jobs.insert(appid, job);
+            return Ok(());
         }
         if kind == JobKind::Launch {
             // The local side, before anything comes down from Steam Cloud.
@@ -1537,6 +1696,7 @@ impl Cloud {
     }
     fn tick(&mut self, out: &mut File) -> Result<(), String> {
         let now = Instant::now();
+        let hold = self.hold;
         let mut done = Vec::new();
         for (&appid, job) in self.jobs.iter_mut() {
             if now < job.next_poll {
@@ -1546,6 +1706,14 @@ impl Cloud {
             // The launch waits for the person, with no limit: korrid ends the
             // session when they cancel.
             if job.asking {
+                continue;
+            }
+            // ADR 0101: nothing runs while korrid writes or restores.
+            if let Some(held) = job.held {
+                if held.expired(now) {
+                    Self::finish(out, appid, job, "hold_expired", None)?;
+                    done.push(appid);
+                }
                 continue;
             }
             let in_progress = self.storage.in_progress(appid);
@@ -1565,8 +1733,9 @@ impl Cloud {
                 JobKind::Exit | JobKind::Sync | JobKind::Resolve => JOB_TIMEOUT,
             };
             if now.duration_since(job.started) > limit {
-                Self::finish(out, appid, job, "timeout", Some(state))?;
-                done.push(appid);
+                if !end_job(out, appid, job, hold, "timeout", Some(state), now)? {
+                    done.push(appid);
+                }
                 continue;
             }
             let busy = in_progress || state == 3;
@@ -1613,8 +1782,10 @@ impl Cloud {
                     )?;
                     if !accepted {
                         // SynchronizeApp refuses when the app has no cloud quota.
-                        Self::finish(out, appid, job, "download_not_started", Some(state))?;
-                        done.push(appid);
+                        let result = "download_not_started";
+                        if !end_job(out, appid, job, hold, result, Some(state), now)? {
+                            done.push(appid);
+                        }
                     }
                 }
                 SyncStep::LaunchPass(result) => {
@@ -1648,8 +1819,9 @@ impl Cloud {
                             ),
                         )?;
                     }
-                    Self::finish(out, appid, job, result, Some(state))?;
-                    done.push(appid);
+                    if !end_job(out, appid, job, hold, result, Some(state), now)? {
+                        done.push(appid);
+                    }
                 }
             }
         }
@@ -2917,6 +3089,7 @@ fn run(out: &mut File) -> Result<(), String> {
             jobs: BTreeMap::new(),
             launch_timeout,
             offline: false,
+            hold: session_lock.is_some(),
         };
         // The interface-set builder stores only the IPC proxy at +0x90.
         let get_app_manager: GetUser = slot(engine, ENGINE_GET_APP_MANAGER.0);
@@ -3413,6 +3586,15 @@ fn run(out: &mut File) -> Result<(), String> {
                             ),
                         )?;
                         cloud.answer(out, appid, answer)?;
+                    }
+                    Ok(Command::Release(appid)) => {
+                        json(
+                            out,
+                            &format!(
+                                r#"{{"event":"command","command":"release","appid":{appid}}}"#
+                            ),
+                        )?;
+                        cloud.release(out, appid)?;
                     }
                     Ok(Command::Cloud(command)) => {
                         json(
@@ -4334,7 +4516,95 @@ mod tests {
             log_mark: None,
             asking: true,
             ignore_pending: false,
+            held: None,
         }
+    }
+    #[test]
+    fn release_is_korrids_go_ahead_for_one_app() {
+        assert_eq!(
+            parse_command("release 584400\n"),
+            Ok(Some(Command::Release(584400)))
+        );
+        assert_eq!(parse_command("release"), Err(CommandError::MissingAppId));
+        assert_eq!(parse_command("release 0"), Err(CommandError::InvalidAppId));
+        assert_eq!(
+            parse_command("release 1 2"),
+            Err(CommandError::ExtraArguments)
+        );
+    }
+    /// ADR 0101: in session mode every launch sync that lets the game start
+    /// holds for korrid, also with no Steam Cloud or offline. A conflict
+    /// starts no game and ends as before; job mode never holds.
+    #[test]
+    fn a_session_launch_sync_holds_with_its_result_until_korrid_releases_it() {
+        let path = env::temp_dir().join(format!("korri-hold-{}", std::process::id()));
+        let mut out = File::create(&path).unwrap();
+        let now = Instant::now();
+        for result in ["downloaded", "cloud_disabled", "offline", "timeout"] {
+            let mut job = launch_job();
+            assert!(end_job(&mut out, 70, &mut job, true, result, Some(2), now).unwrap());
+            assert_eq!(
+                job.held,
+                Some(Held::Launch {
+                    result,
+                    state: Some(2),
+                    since: now
+                })
+            );
+        }
+        let mut job = launch_job();
+        assert!(!end_job(&mut out, 70, &mut job, true, "conflict", Some(7), now).unwrap());
+        assert_eq!(job.held, None);
+        let mut job = launch_job();
+        assert!(!end_job(&mut out, 70, &mut job, false, "downloaded", Some(2), now).unwrap());
+        let mut job = launch_job();
+        job.kind = JobKind::Exit;
+        assert!(!end_job(&mut out, 70, &mut job, true, "synchronized", Some(2), now).unwrap());
+        drop(out);
+        let lines: Vec<String> = std::fs::read_to_string(&path)
+            .unwrap()
+            .lines()
+            .map(|line| line.split(r#","result""#).next().unwrap().to_owned())
+            .collect();
+        let _ = std::fs::remove_file(&path);
+        let held = r#"{"event":"sync_held","appid":70,"kind":"launch"}"#;
+        assert_eq!(
+            lines,
+            [
+                held,
+                held,
+                held,
+                held,
+                r#"{"event":"sync_finished","appid":70,"kind":"launch""#,
+                r#"{"event":"sync_finished","appid":70,"kind":"launch""#,
+                r#"{"event":"sync_finished","appid":70,"kind":"exit""#,
+            ]
+        );
+    }
+    /// ADR 0101: the exit upload waits for korrid's restore only when Steam
+    /// Cloud runs; a game with no cloud, or offline, ends its exit at once.
+    #[test]
+    fn an_exit_sync_holds_only_when_steam_cloud_runs_in_a_session() {
+        assert!(holds_exit(true, false, true));
+        assert!(!holds_exit(true, false, false), "no Steam Cloud");
+        assert!(!holds_exit(true, true, true), "offline");
+        assert!(!holds_exit(false, false, true), "job mode");
+    }
+    #[test]
+    fn a_hold_with_no_release_expires() {
+        let since = Instant::now();
+        let launch = Held::Launch {
+            result: "downloaded",
+            state: None,
+            since,
+        };
+        assert!(!launch.expired(since + HOLD_TIMEOUT));
+        assert!(launch.expired(since + HOLD_TIMEOUT + Duration::from_millis(1)));
+        let exit = Held::Exit { since };
+        assert!(!exit.expired(since + HOLD_TIMEOUT + Duration::from_secs(1)));
+        assert!(exit.expired(since + JOB_TIMEOUT + Duration::from_millis(1)));
+        assert_eq!(launch.kind(), JobKind::Launch);
+        assert_eq!(exit.kind(), JobKind::Exit);
     }
     /// Owner decision, 2026-11-21: the launch waits for the person's answer.
     #[test]

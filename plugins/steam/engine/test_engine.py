@@ -70,6 +70,17 @@ while True:
                 emit(event="sync_started", appid=appid, kind="launch")
                 emit(event="cloud_pending", appid=appid,
                      operations=[{"operation": "upload_pending", "machine": "Living room"}])
+            elif verb == "launched" and behavior in ("held", "held-forever"):
+                # ADR 0101: the launch sync holds for korrid's release.
+                emit(event="sync_started", appid=appid, kind="launch")
+                emit(event="sync_held", appid=appid, kind="launch")
+            elif verb == "launched" and behavior == "hold-expired":
+                emit(event="sync_started", appid=appid, kind="launch")
+                emit(event="sync_held", appid=appid, kind="launch")
+                emit(event="sync_finished", appid=appid, kind="launch", result="hold_expired", state=None, seconds=30)
+            elif verb == "release":
+                emit(event="sync_released", appid=appid, kind="launch")
+                emit(event="sync_finished", appid=appid, kind="launch", result="downloaded", state=2, seconds=1)
             elif verb in ("retry", "play-anyway"):
                 emit(event="cloud_pending_answered", appid=appid, answer=verb)
                 emit(event="sync_finished", appid=appid, kind="launch", result="downloaded", state=2, seconds=1)
@@ -639,12 +650,14 @@ class EngineSessionTests(unittest.TestCase):
         if answer is not None:
             # korrid's answer, `delay` seconds after the question.
             line, delay = answer
+            # The host's question, or its hold for korrid (ADR 0101).
+            trigger = '"sync_held"' if line.startswith("release ") else '"cloud_pending"'
 
             def reply():
                 events = channel / "events.jsonl"
                 deadline = time.monotonic() + 30
                 while time.monotonic() < deadline:
-                    if events.exists() and '"cloud_pending"' in events.read_text():
+                    if events.exists() and trigger in events.read_text():
                         break
                     time.sleep(0.05)
                 time.sleep(delay)
@@ -950,6 +963,36 @@ class EngineSessionTests(unittest.TestCase):
         self.assertTrue((self.root / "game.json").exists())
         self.assertEqual(self.statuses(), ["--status=korri-step: update", "--status=korri-step: sync",
                                            "--status=korri-step: game"])
+
+    def test_the_game_starts_only_after_korrid_releases_the_held_launch_sync(self):
+        # ADR 0101: korrid writes the game's settings at the hold, then releases it.
+        started = time.monotonic()
+        result = self.run_session("held", answer=("release 401710", 2))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertGreater(time.monotonic() - started, 2)
+        self.assertIn("launch sync: downloaded", result.stderr)
+        self.assertEqual((self.channel / "received").read_text(),
+                         "install 401710\nlaunched 401710\nrelease 401710\nexited 401710\n")
+        self.assertTrue((self.root / "game.json").exists())
+
+    def test_a_hold_that_expires_starts_no_game_and_says_why(self):
+        result = self.run_session("hold-expired")
+        self.assertEqual(result.returncode, 126, result.stderr)
+        self.assertEqual(self.wait_for("received", "refused"),
+                         "install 401710\nlaunched 401710\nrefused settings_not_applied\n")
+        self.assertIn("--status=plugin-launch: Steam engine: Korri did not apply the game's settings in time",
+                      self.statuses())
+        self.assertFalse((self.root / "game.json").exists())
+
+    def test_a_hold_with_no_word_from_the_host_starts_no_game_after_the_limit(self):
+        # The launch limit is 1 s (+10 s margin), counted again from the hold.
+        started = time.monotonic()
+        result = self.run_session("held-forever", env_extra={"KORRI_STEAM_LAUNCH_SYNC_SECONDS": "1"})
+        self.assertEqual(result.returncode, 126, result.stderr)
+        self.assertGreater(time.monotonic() - started, 11)
+        self.assertEqual(self.wait_for("received", "refused"),
+                         "install 401710\nlaunched 401710\nrefused settings_not_applied\n")
+        self.assertFalse((self.root / "game.json").exists())
 
     def test_an_engine_that_is_not_the_pinned_build_refuses_the_launch(self):
         result = self.run_session("mismatch")

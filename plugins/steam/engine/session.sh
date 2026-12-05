@@ -9,7 +9,9 @@
 # Order: take the session lock; `install <appid>` (the update before every
 # launch); `launched <appid>` and its launch sync; the game through Proton;
 # `exited <appid>`. The host runs the exit sync, also when this unit is
-# killed (it sees the session lock free). packages/engine.nix substitutes the
+# killed (it sees the session lock free). With Steam Cloud on, the host holds
+# that sync's upload until korrid has restored the one-launch values, after
+# this unit has ended (ADR 0101). packages/engine.nix substitutes the
 # @...@ paths. No per-game logic.
 set -Euo pipefail
 umask 077
@@ -162,6 +164,10 @@ esac
 # and waits: korrid asks the person and answers the host with `retry` or
 # `play-anyway` (owner decision, 2026-11-21). This program waits with no
 # limit while the question is open; korrid stops the unit on Cancel.
+# The sync then holds (`sync_held`) until korrid has written the game's
+# settings after Steam's download (ADR 0101), and korrid's `release` ends
+# it. A hold that ends without a release (`hold_expired`), or this
+# program's own limit during a hold, starts no game.
 reach_step sync
 mark=$(events_size)
 send "launched $appid"
@@ -171,13 +177,15 @@ result=""
 limit=$(( ${KORRI_STEAM_LAUNCH_SYNC_SECONDS:-120} + 10 ))
 deadline=$((SECONDS + limit))
 answers=0
+held="" expired=""
 while [[ -z "$result" ]]; do
-  asking="" answered=0
+  asking="" answered=0 holding=""
   while IFS= read -r line; do
     case "$line" in
       *'"event":"sync_finished","appid":'"$appid",'"kind":"launch"'*) result=$(field result "$line") ;;
       *'"event":"cloud_pending","appid":'"$appid",*) asking=1 ;;
       *'"event":"cloud_pending_answered","appid":'"$appid",*) asking="" answered=$((answered + 1)) ;;
+      *'"event":"sync_held","appid":'"$appid",'"kind":"launch"'*) holding=1 ;;
     esac
   done < <(events_from "$mark")
   [[ -n "$result" ]] && break
@@ -185,13 +193,21 @@ while [[ -z "$result" ]]; do
     answers=$answered
     deadline=$((SECONDS + limit))
   fi
+  # The hold has its own limit in the host; this program's starts again.
+  if [[ -n "$holding" && -z "$held" ]]; then
+    held=1
+    deadline=$((SECONDS + limit))
+  fi
   host_gone || true
-  [[ -n "$asking" ]] || (( SECONDS < deadline )) || { result=timeout; break; }
+  [[ -n "$asking" ]] || (( SECONDS < deadline )) || { result=timeout expired=1; break; }
   sleep 0.5
 done
 say "launch sync: $result"
 if [[ "$result" == conflict ]]; then
   fail 126 'steam-cloud-conflict' "Steam Cloud conflict for AppID $appid"
+fi
+if [[ "$result" == hold_expired || ( -n "$expired" && -n "$held" ) ]]; then
+  refuse settings_not_applied 126 "Steam engine: Korri did not apply the game's settings in time" "launch sync $result: no release"
 fi
 
 # 5. The game, from Steam's own launch entry in appinfo.vdf.

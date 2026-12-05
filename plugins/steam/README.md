@@ -276,6 +276,30 @@ host confirms with `cloud_pending_answered`, and the launch limit starts again.
 The session program waits with no limit while the question is open; korrid
 stops the game unit when the person cancels.
 
+### korrid's settings around Steam Cloud (Core ADR 0101)
+
+korrid writes a game's settings into its config files after Steam downloads
+the cloud copy, and restores one-launch values before Steam uploads it. In
+session mode the host holds at those two moments and waits for korrid's
+`release <appid>`:
+
+- The launch sync, when its result lets the game start, reports
+  `{"event":"sync_held","appid":N,"kind":"launch"}` instead of
+  `sync_finished`. korrid (`korrid plugin-launch`, in the game unit) writes
+  the settings and sends `release`. The host reports `sync_released` and
+  then the `sync_finished` it held. A launch with no Steam Cloud, or
+  offline, holds at once. A conflict starts no game and does not hold.
+  With no `release` within 30 s the sync ends `hold_expired`; the session
+  program then starts no game and refuses with `settings_not_applied`.
+- The exit sync, when Steam Cloud runs for the app, reports `sync_held`
+  with `"kind":"exit"` before any engine call, also for an `exited` that
+  the host implies when the session lock is free. korrid sends `release`
+  after the game unit has ended, so the restore is done first. Then the
+  exit sync runs as before. With no Steam Cloud, or offline, the exit sync
+  ends at once, as before.
+
+A `release` with no hold open is reported as `release_ignored`.
+
 ### Steamworks games: `legacycompat` (korri#589)
 
 A Steamworks game's `steam_api` loads the `steamclient.dll` or
