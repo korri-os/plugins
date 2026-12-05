@@ -1,0 +1,10 @@
+StorePath: /nix/store/889y57kvqbn5gwr5wjmrvza8d0kjv184-korri-steam-engine-fhs
+URL: https://github.com/korri-os/plugins/releases/download/build-dbf18a249f78-steam-engine-18/0ghkvqa9pk049s03s3g2cb7kr02dm7wq3d2xqxl3g403k9ncymvp.nar.xz
+Compression: xz
+FileHash: sha256:0ghkvqa9pk049s03s3g2cb7kr02dm7wq3d2xqxl3g403k9ncymvp
+FileSize: 236
+NarHash: sha256:0832kza8q8rka1h45hcbd543a4ygdyyf98k2fpvhcqnh4dr3ppar
+NarSize: 536
+References: 7ryh5269isai8n01s4i9nlvshj6gc7sb-korri-steam-engine-fhs-bwrap
+Deriver: h6j4z7gs7q3xgrf2phjiz9y6ww17mr4v-korri-steam-engine-fhs.drv
+Sig: korri-plugins-1:pI0kVtqF013TKp+RzZpPVEFpm4P1Cy5pvHzuB6mYW1ik3FnS05YxTamecPj+v/ESLvi+Wqo4ofP0cCk76Q82Cg==

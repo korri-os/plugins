@@ -1,0 +1,10 @@
+StorePath: /nix/store/7ryh5269isai8n01s4i9nlvshj6gc7sb-korri-steam-engine-fhs-bwrap
+URL: https://github.com/korri-os/plugins/releases/download/build-dbf18a249f78-steam-engine-18/0ma49rigxnr68i5zm9rj0w7qg1gxd9la7jj2i4z0bsi3bifsnp27.nar.xz
+Compression: xz
+FileHash: sha256:0ma49rigxnr68i5zm9rj0w7qg1gxd9la7jj2i4z0bsi3bifsnp27
+FileSize: 2388
+NarHash: sha256:1m9fa1i7zg2zhw7rpgazfqddy5nvgz30rcfl08zjihsniz4b2mnp
+NarSize: 5688
+References: 33zybn9vkws10cmqvdspnwa9rdbbj8l6-korri-steam-engine-fhs-init 5r9yxlp4f30nqrlrya40g1mhs3f97bg1-bubblewrap-0.12.0 czx7cscpnqqmc9nwmbpnv2zcvck64mmf-bash-5.3p20 l7yxg4k93qifsmxaiyv16hfpfwnh7mb1-korri-steam-engine-fhs-fhsenv-rootfs m2ar7c5ylhgg8vp7dfdx9bhjfvki5xdg-coreutils-9.12 nhphqkv18x8fpf3flz0bsm1h554pawn7-glibc-2.44-57 ym136nkns5xkr1lbdwb4qlrb9wvj5zii-container-init
+Deriver: svr5hxrgsllm6bl2l1p1106g8yj7yz03-korri-steam-engine-fhs-bwrap.drv
+Sig: korri-plugins-1:9QmGqXZtCBIxJgzj+/czkFboGdfpIRU9R5OMMYR5f3R9wiEn972exrvfpcXq8LHHdvh6pX7eSj9J8gyPxkLPCg==

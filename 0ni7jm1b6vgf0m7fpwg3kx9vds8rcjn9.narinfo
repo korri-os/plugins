@@ -1,0 +1,10 @@
+StorePath: /nix/store/0ni7jm1b6vgf0m7fpwg3kx9vds8rcjn9-steam-session
+URL: https://github.com/korri-os/plugins/releases/download/build-dbf18a249f78-steam-engine-18/0gfyfcbqdm4iq23wlmwsq0r233882jdqpqq44cr82pwsfh8z95aj.nar.xz
+Compression: xz
+FileHash: sha256:0gfyfcbqdm4iq23wlmwsq0r233882jdqpqq44cr82pwsfh8z95aj
+FileSize: 948
+NarHash: sha256:1skg4a679wg4hf6xnrx283wiqj9h388qjh2mmzkfjcwajg91k65s
+NarSize: 1952
+References: czx7cscpnqqmc9nwmbpnv2zcvck64mmf-bash-5.3p20 j79csnci7xz96pppyilnqhds7pgf4lck-steam-session-run m2ar7c5ylhgg8vp7dfdx9bhjfvki5xdg-coreutils-9.12 y41f5xwsyfzmwh624a5q5xdfaslcv8vf-dbus-1.16.2
+Deriver: 1z7j9g1y6997li8m83z70l9wxd9sv1mi-steam-session.drv
+Sig: korri-plugins-1:RC8PRyv1O5Ffbg3lG3Ha+npRUphxUe+QQzxsIbrFirbeMQtFuXuvbcZOjQ23887h3OGDXjLzrFJeHMKsB1UmBw==

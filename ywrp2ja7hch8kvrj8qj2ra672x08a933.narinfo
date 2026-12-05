@@ -1,0 +1,10 @@
+StorePath: /nix/store/ywrp2ja7hch8kvrj8qj2ra672x08a933-steam-engine-session-steps.sh
+URL: https://github.com/korri-os/plugins/releases/download/build-dbf18a249f78-steam-engine-18/04biyw6jwk0bhwnkycmiwnmsj587kpsrz149p8skzdkh05377617.nar.xz
+Compression: xz
+FileHash: sha256:04biyw6jwk0bhwnkycmiwnmsj587kpsrz149p8skzdkh05377617
+FileSize: 240
+NarHash: sha256:1dpdqs3rmlkix19mdq6vv7lk0n9i49q685ga9lwz04l0bvrqldrp
+NarSize: 272
+References: 
+Deriver: gigsb4bbv8gi45fx5asnbs6jr7w3lscn-steam-engine-session-steps.sh.drv
+Sig: korri-plugins-1:WqTbL5Znt5pl2c2hhuu8VgD4uvPHBHhqpybp5G5ETEW/xo435hqJTNnmue8e/us8azhRioXLgFy5mjfbAq5ZBA==

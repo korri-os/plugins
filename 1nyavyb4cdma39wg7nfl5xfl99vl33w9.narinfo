@@ -1,0 +1,10 @@
+StorePath: /nix/store/1nyavyb4cdma39wg7nfl5xfl99vl33w9-steam-session-run
+URL: https://github.com/korri-os/plugins/releases/download/build-dbf18a249f78-steam-engine-18/1951q1v9ikk675lgafv3ip83q3n2gxny6zrbkz6y1dj0fry792jb.nar.xz
+Compression: xz
+FileHash: sha256:1951q1v9ikk675lgafv3ip83q3n2gxny6zrbkz6y1dj0fry792jb
+FileSize: 8884
+NarHash: sha256:1zl5hy2xh1nvngqf8264jk32g4xq485dhwdrb9qhlkxsrpj0xx7m
+NarSize: 26280
+References: 2lgg8jqyzjp60svh7kmp39kqwnig31p2-util-linux-2.42.4-bin 4cxn28ri5r4z6z9wbp79g4w020d7g2r4-steam-1.0.0.87 6v6zrg9w5q3nfz7njg54x8dlsdkk1isk-steam-vdf-settings 99v13ig4382mngi6ggf0csqi7rfa04j5-findutils-4.11.0 9vdq3sa478x8j5d94rz5h2s7z906ircq-steam-arm64-helpers-1 9wc73n5izv0m7ppjbibi4hbr68rba1lj-gnused-4.10 c3f45pxlb81gzz4w1nym7lpznfypva7s-gnugrep-3.12 cb987zkxvsv0490753ilrvn5yk7ylgxi-coreutils-9.12 fmg6kh4sx6ljgwqnxccc5j7y1ps572j5-systemd-262 nnm9gdr70ihc6zc9298mzz8jpcgaciql-bash-5.3p20 nzsflqrk0zdljly9jhx82l784hl5rmc4-diffutils-3.12 r75rs1dvjkwxjvrxw0pphzwlfxijxh9c-steam-session-steps.sh rszbxwc5p9kgiyb4n2rz5b5dn58qlg4m-acl-2.4.0-bin y733samykhd49crbck70qzsl315zq3hw-procps-4.0.7 zwck8p6gis60l3pach2sj4g84xpfxxrz-steam-failure.sh
+Deriver: 7w4nf6hij91gv5yxcha6mvdadfcnxc2r-steam-session-run.drv
+Sig: korri-plugins-1:ULofFE3K4WS+TsfZg7wBd6JeqADlehITK/0W0UJBVzneA8wCFcQQzLLm+Fw0kk+gWhTruP5ZILgSphFlUbILCA==
