@@ -162,6 +162,19 @@ flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
     # Core ADR 0032: artwork, not acquisition, but built the same way: source
     # only, with declared hosts. `credentialHost` is Core ADR 0034.
     steamgriddbPlugin = acquisitionPlugin "steamgriddb";
+    # Core ADR 0102: an engine adapter is a launch modifier. Source only: no
+    # native files and no hosts. plugin.ts declares; adapter.ts translates.
+    unrealPlugin = mkPlugin {
+      publisher.namespace = "@korri";
+      source = pkgs.lib.fileset.toSource {
+        root = ../plugins/unreal;
+        fileset = pkgs.lib.fileset.unions [
+          ../plugins/unreal/adapter.ts
+          ../plugins/unreal/plugin.ts
+        ];
+      };
+      plugin = ../plugins/unreal/plugin.nix;
+    };
     acquisitionCheck =
       name: package: hosts:
       import ./acquisition-plugin-check.nix {
@@ -356,6 +369,7 @@ flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
       korri-plugin-android-app = androidAppPlugin;
       korri-plugin-retrobrews = retrobrewsPlugin;
       korri-plugin-steamgriddb = steamgriddbPlugin;
+      korri-plugin-unreal = unrealPlugin;
       korri-plugin-starter-pack = starterPack;
       starter-pack-cartridges = starterPackDefinition.packages.cartridges;
       korri-cemu-bench = cemuBench;
@@ -591,6 +605,12 @@ flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
             "www.steamgriddb.com"
             "cdn2.steamgriddb.com"
           ];
+        };
+        korri-unreal-plugin = import ./unreal-check.nix {
+          inherit pkgs;
+          package = unrealPlugin;
+          contract = pluginContract;
+          hostPackage = korri.packages.${system}.korri-plugin-host;
         };
         korri-gamescope-plugin = import ./gamescope-check.nix {
           inherit pkgs gamescopePackage;
