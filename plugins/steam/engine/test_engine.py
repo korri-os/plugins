@@ -708,6 +708,24 @@ class EngineSessionTests(unittest.TestCase):
         # The runtime brings the host's drivers itself.
         self.assertIsNone(container["libgl"])
 
+    def test_the_container_sees_the_engine_package_that_steams_engine_folder_links_to(self):
+        # Thor, 2026-12-05: without it steam.exe stopped on steamclient_main.c
+        # line 375 (lsteamclient found no native steamclient.so).
+        def engine(root, game_dir):
+            package = root / "cache/engine-package/1792618285/linuxarm64"
+            package.mkdir(parents=True)
+            (package / "steamclient.so").write_text("ELF")
+            folder = root / "person/steam-engine/steam/linuxarm64"
+            folder.mkdir()
+            (folder / "steamclient.so").symlink_to(package / "steamclient.so")
+        result = self.run_session(prepare=engine)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        container = json.loads((self.root / "container.json").read_text())
+        self.assertEqual(container["ro"].split(":"), [
+            str(self.root / "cache/legacycompat/1792618285"),
+            str(self.root / "cache/engine-package/1792618285/linuxarm64"),
+        ])
+
     def test_an_older_runtime_copy_is_replaced_and_a_ready_one_reused(self):
         def older(root, game_dir):
             old = root / "person/steam-engine/runtime/4.0.20250101.1"

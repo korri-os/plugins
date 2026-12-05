@@ -310,13 +310,19 @@ if [[ "$os" == windows ]]; then
   done
   # The container sees the person's Steam folder, Proton and the runtime
   # through the STEAM_COMPAT_* paths. It also needs, read-only, the korrid
-  # artifacts the Steam folder links to: legacycompat and the engine
-  # (lsteamclient loads it from Steam's sdk link), and on ARM the FEX root
-  # file system and its config for x86 Linux helpers.
+  # artifacts the Steam folder links to: legacycompat, the engine (the host
+  # links each file of Valve's engine folder, such as linuxarm64/steamclient.so,
+  # to korrid's engine package; lsteamclient loads it, and without it steam.exe
+  # stops on "steamclient_main.c line 375"), and on ARM the FEX root file
+  # system and its config for x86 Linux helpers.
   shared=("$KORRI_STEAM_LEGACYCOMPAT")
-  IFS=: read -ra links <<<"@engineLibraryPath@"
-  for link in "${links[@]}"; do
-    [[ -e "$link" ]] && shared+=("$(readlink -f "$link")")
+  IFS=: read -ra folders <<<"@engineLibraryPath@"
+  for folder in "${folders[@]}"; do
+    for file in "$folder"/*; do
+      [[ -L "$file" && -e "$file" ]] || continue
+      target=$(dirname "$(readlink -f "$file")")
+      [[ " ${shared[*]} " == *" $target "* ]] || shared+=("$target")
+    done
   done
   [[ -n "${KORRI_FEX_ROOTFS:-}" ]] && shared+=("$KORRI_FEX_ROOTFS" "$KORRI_FEX_CONFIG")
   PRESSURE_VESSEL_FILESYSTEMS_RO=$(IFS=:; printf '%s' "${shared[*]}")
