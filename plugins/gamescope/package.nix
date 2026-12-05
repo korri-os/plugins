@@ -10,7 +10,8 @@ pkgs.gamescope.overrideAttrs (old: {
   # skipped planes do not leak references. Upstream master 56861b7c reverts
   # d12ec394 (lost mouse lock in nested mode). Korri-local 0004-0008 run the
   # Vulkan renderer on Mesa panvk for Mali Bifrost (RG353M) with no device
-  # configuration. Provenance and repro: README.md.
+  # configuration. Korri-local 0009 keeps --framerate-limit past the first
+  # paint (korri#643). Provenance and repro: README.md.
   patches = (old.patches or [ ]) ++ [
     ./patches/0001-WaylandBackend-wire-up-wl_touch-implementation.patch
     ./patches/0002-WaylandBackend-acquire-only-attached-buffers.patch
@@ -20,5 +21,6 @@ pkgs.gamescope.overrideAttrs (old: {
     ./patches/0006-rendervulkan-uncached-mappable-memory-fallback.patch
     ./patches/0007-rendervulkan-compile-pipelines-on-demand.patch
     ./patches/0008-rendervulkan-opt-in-to-panvk-on-bifrost.patch
+    ./patches/0009-steamcompmgr-keep-the-command-line-framerate-limit.patch
   ];
 })

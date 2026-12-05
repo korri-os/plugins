@@ -221,6 +221,7 @@ patches stay intact. These additional patches are applied:
 | `0006` | Korri-local. If no `HOST_VISIBLE`, `HOST_COHERENT`, `HOST_CACHED` memory type fits a mappable image, retry without `HOST_CACHED`. panvk has no cached coherent type. |
 | `0007` | Korri-local. Do not start the `gamescope-shdr` precompile thread (a `std::jthread` since upstream `389e7e2c`). Its keys do not match the runtime keys, `pipeline()` compiles on first use, and on the RG353M it held one core at about 100% for over a minute. |
 | `0008` | Korri-local. If no GPU qualifies, opt in to Mesa panvk for Bifrost from Gamescope's own process, retry once, then remove the opt-in from the environment. Prefer a GPU to a CPU device (llvmpipe). Details below. |
+| `0009` | Korri-local. Keep `--framerate-limit` (`video.fps-limit`). `paint_all` calls `update_app_target_refresh_cycle()` on every frame, and it reset the limit to the `gamescope_control` override, which is 0 when no client sets one, so the command line's limit ended at the first paint. The override still replaces the command line's limit. Upstream master has the same code. Measured below (korri#643). |
 
 The 3.16.18 set also carried upstream `c2d8f0c33266e36f8d91978171ba74a7cbd8a2e4`
 (skip planes that clip to zero or negative size; in 3.16.26 and later) and
@@ -237,6 +238,26 @@ No other ROCKNIX patches are included. Upstream master after 3.16.31 has its
 own nested `wl_touch` commit (`30b1b1e7`) and a fix for a left click that
 stays down after a 2-finger tap (`1b17fcc1`). This set does not include them.
 The patches change neither the Gamescope version nor its options.
+
+### Frame-rate limit (`0009`, korri#643)
+
+Measured on aka on 2026-12-05, nested in the Korri compositor at
+1920x1080@60 as user `korri`, in a transient unit with the game unit's
+`PrivateTmp`, `PrivatePIDs` and runtime directory. The client ran 300 frames
+(`vkcube --c 300`) or 10 s (`glxgears`).
+
+| Build | `--framerate-limit` | vkcube (xcb) | vkcube (wayland) | glxgears |
+| --- | --- | --- | --- | --- |
+| without `0009` | 30 | 5.11 s (60 FPS) | 5.07 s | 60 FPS (#643) |
+| with `0009` | 0 | 5.06 s (60 FPS) | | 60.0 FPS |
+| with `0009` | 30 | 9.99 s (30 FPS) | 9.96 s | 30.0 FPS |
+| with `0009` | 20 | 14.96 s (20 FPS) | | |
+
+Gamescope's WSI layer is not needed for the limit: with the layer loaded
+(`VK_ADD_IMPLICIT_LAYER_PATH`, `flip: true`) and without it, the times were
+the same. The plugin still ships Gamescope without the layer. The limit holds
+back the game's frame callbacks (`steamcompmgr_should_vblank_window`), so it
+is a presentation cap, as Core ADR 0057 says.
 
 ### Mali Bifrost (RG353M) and other GPUs
 

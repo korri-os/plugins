@@ -1,0 +1,51 @@
+From: Korri contributors
+Subject: [PATCH] steamcompmgr: keep the command line's --framerate-limit
+
+steamcompmgr_main stores --framerate-limit in g_nSteamCompMgrTargetFPS.
+paint_all calls update_app_target_refresh_cycle() on every frame, and
+_update_app_target_refresh_cycle() sets g_nSteamCompMgrTargetFPS to 0,
+then to the gamescope_control override when one is set. Without that
+override, the command line's limit is gone after the first paint, and
+nothing is held back (korri#643: vkcube ran 300 frames in 5.1 s at
+--framerate-limit 30 on a 60 Hz output, through the WSI layer too).
+
+Keep the command line value as the base the override replaces. The
+override, its refresh switching and the GAMESCOPE_FPS_LIMIT property
+behave as before. ValveSoftware/gamescope master has the same code.
+
+Korri-local; not upstream.
+---
+ src/steamcompmgr.cpp | 8 ++++++--
+ 1 file changed, 6 insertions(+), 2 deletions(-)
+
+--- a/src/steamcompmgr.cpp
++++ b/src/steamcompmgr.cpp
+@@ -1214,6 +1214,10 @@
+ bool g_bCurrentBasePlaneIsFifo = false;
+ 
+ static int g_nSteamCompMgrTargetFPS = 0;
++// --framerate-limit. update_app_target_refresh_cycle() runs on every paint
++// and set the limit from the control protocol override alone, so the command
++// line limit was gone after the first frame.
++static int g_nCommandLineTargetFPS = 0;
+ static uint64_t g_uDynamicRefreshEqualityTime = 0;
+ static int g_nDynamicRefreshRate[gamescope::GAMESCOPE_SCREEN_TYPE_COUNT] = { 0, 0 };
+ // Delay to stop modes flickering back and forth.
+@@ -1233,7 +1237,7 @@
+ 	int target_fps = g_nCombinedAppRefreshCycleOverride[type];
+ 
+ 	g_nDynamicRefreshRate[ type ] = 0;
+-	g_nSteamCompMgrTargetFPS = 0;
++	g_nSteamCompMgrTargetFPS = g_nCommandLineTargetFPS;
+ 
+ 	if ( !target_fps )
+ 	{
+@@ -9835,7 +9839,7 @@
+ 				} else if (strcmp(opt_name, "hdr-itm-target-nits") == 0) {
+ 					g_flHDRItmTargetNits = atof(optarg);
+ 				} else if (strcmp(opt_name, "framerate-limit") == 0) {
+-					g_nSteamCompMgrTargetFPS = atoi(optarg);
++					g_nCommandLineTargetFPS = g_nSteamCompMgrTargetFPS = atoi(optarg);
+ 				} else if (strcmp(opt_name, "reshade-effect") == 0) {
+ 					g_reshade_effect = optarg;
+ 				} else if (strcmp(opt_name, "reshade-technique-idx") == 0) {

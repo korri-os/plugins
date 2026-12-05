@@ -50,5 +50,8 @@ pkgs.runCommand "korri-gamescope-plugin-check"
     python3 plugins/gamescope/test-display-change.py
     cp ${./gamescope-options-check.ts} gamescope-options-check.ts
     bun gamescope-options-check.ts ${patchedSource}/src/main.cpp ${gamescopePackage}/bin/gamescope
+    # korri#643: the command line's --framerate-limit survives every paint
+    # (0009). README.md has the measurement; it needs a GPU and a compositor.
+    grep -F 'g_nSteamCompMgrTargetFPS = g_nCommandLineTargetFPS;' ${patchedSource}/src/steamcompmgr.cpp
     touch "$out"
   ''
