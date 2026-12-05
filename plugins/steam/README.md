@@ -170,6 +170,7 @@ platform has its own engine package from Valve and its own engine map.
 | Runner, steps `update`, `sync`, `game` | `plugin.ts` `runners.engine` |
 | Engine package `@korri:steam/engine-package` (for client 1792618285, by name and `sha2vz`; no `unpack`): Valve's `bins_sdk_linuxarm64_linuxarm64` on aarch64-linux, `bins_sdk_ubuntu12` on x86_64-linux | `plugin.ts` `artifacts` |
 | Valve's `legacycompat/` folder `@korri:steam/legacycompat` (Valve's `bins_misc_linuxarm64` or `bins_misc_ubuntu12` for client 1792618285, one file under two names, by name and `sha2vz`; unpack program `steam-legacycompat-unpack`) | `plugin.ts` `artifacts`, `engine/legacycompat-unpack.py` |
+| Valve's Steam Linux Runtime `@korri:steam/steam-runtime` (4.0.20261021.265997: `SteamLinuxRuntime_4-arm64.tar.xz` or `SteamLinuxRuntime_4.tar.xz` from repo.steampowered.com, by sha256; unpack program `steam-runtime-unpack`) | `plugin.ts` `artifacts`, `engine/runtime-unpack.sh` |
 | The Steam provider `@korri:steam`, the plugin's own id (korrid serves search and listing from `list-apps`) | korrid |
 | `korri-steam-host` (Rust, from an engine map) | `engine-host/`, `packages/engine-host.nix` |
 | Its start wrapper: the person's engine folder, then the host in the Steam FHS | `engine/host-run.sh` |
@@ -202,6 +203,41 @@ FIFO), `session.lock`, `host.lock`, `events.jsonl` (the host's stdout) and
 lock, sends `install`, then `launched`, starts no game on a Steam Cloud
 `conflict` (`STATUS=plugin-launch: steam-cloud-conflict`), plays the game
 through Proton with the x-placeholder window, and sends `exited`.
+
+### Proton runs in the Steam Linux Runtime (Core ADR 0083, 2026-12-05)
+
+Proton-CachyOS is built for Valve's Steam Linux Runtime 4.0. Its own
+`toolmanifest.vdf` names it (`require_tool_appid` 4185400 on arm64, 4183110 on
+x86_64; `@korri:proton`'s unpack drops the line for the client runner). Proton
+puts its own libraries first on the search path, and they expect that
+runtime's versions. In this plugin's FHS they met newer Nix libraries: Proton's
+media files lacked five libraries (korri#594), and winebus's SDL3 took
+Proton's libxkbcommon 0.9.2, failed, and left every game without controllers.
+So the session starts a Windows game as Steam does:
+
+```
+korri-steam-engine-fhs <runtime>/_v2-entry-point --verb=waitforexitandrun -- <proton>/proton waitforexitandrun <game.exe> ...
+```
+
+pressure-vessel, nested in the FHS's bubblewrap, starts the runtime's
+container and brings in the host's graphics drivers from `/run/opengl-driver`.
+The container sees the host's `/dev` (Korri Seat's pads), the person's Steam
+folder, Proton and the runtime through the `STEAM_COMPAT_*` paths, and,
+read-only through `PRESSURE_VESSEL_FILESYSTEMS_RO`, the korrid artifacts the
+Steam folder links to: legacycompat, the engine and, on ARM, the FEX rootfs
+and config.
+
+pressure-vessel locks and writes files beside the runtime it runs, and korrid's
+artifact is read-only. The session copies the ready artifact once into
+`<account root>/steam-engine/runtime/<version>` (about 470 MB) and removes
+other versions there. Locale generation is off
+(`PRESSURE_VESSEL_GENERATE_LOCALES=0`): it cost about 5 s per start on Thor.
+A native Linux game still runs in the FHS.
+
+The session logs the controllers winebus will see: the runtime's SDL2 with
+Proton's libraries first, in a second container beside the game
+(`controllers in the runtime: 4 [...]`). `korri-steam-runtime-sdl` makes the
+same load from the pinned runtime and Proton images at build time.
 
 ### The end of a session and the device's name (korri#595)
 
@@ -331,8 +367,8 @@ host"). The map file is in no repository and in no published closure.
 
 Checks: `korri-steam-engine-host` (rustfmt, unit tests, clippy and the
 `engine_map_missing` start with the empty map), `korri-steam-source` (the
-session program's tests), `korri-steam-controller-sdl3` (the FHS's SDL2 and SDL3
-link only the C library, so no Proton's libraries can break controllers),
+session program's tests), `korri-steam-runtime-sdl` (the pinned runtime's SDL2
+starts its controller subsystem with the pinned Proton's libraries first),
 `korri-steam-declaration` and `korri-steam-package`.
 The aarch64 cross-builds with the public and the private maps run on aka
 (`korri-steam-host-aarch64`), as does the native x86_64 host with the private map.

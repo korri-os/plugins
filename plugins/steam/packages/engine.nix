@@ -41,17 +41,14 @@ let
     runner = "engine";
   };
   # The client runner's FHS rootfs with its own run script: run the command
-  # given. Proton's winebus loads SDL2 for controllers, and nixpkgs' SDL2
-  # (sdl2-compat) loads SDL3; Valve's copy lives in the client, which this
-  # runner does not have (spike section 11). Both are controller-only builds
-  # that link nothing a Proton can shadow (controller-sdl3.nix).
+  # given. It runs the engine host, native Linux games and the Steam Linux
+  # Runtime's entry point. Proton runs inside that runtime (the
+  # `steam-runtime` artifact), never against this FHS's libraries.
   fhs = import ./steam-korri/fhs.nix {
     inherit pkgs helpers;
     name = "korri-steam-engine-fhs";
     executableName = "korri-steam-engine-fhs";
     runScript = pkgs.writeShellScript "korri-steam-engine-run" ''exec "$@"'';
-    sdl2 = p: (import ./controller-sdl3.nix p).sdl2;
-    extraMultiPkgs = p: [ (import ./controller-sdl3.nix p).sdl3 ] ++ import ./proton-media-libs.nix p;
     # x86_64: Proton starts a 32-bit Windows game with its 32-bit loader
     # (files/lib/wine/i386-unix), which loads the 32-bit lsteamclient.so and
     # Valve's linux32/steamclient.so; a 32-bit Linux game is a 32-bit program
@@ -106,7 +103,7 @@ let
         echo 'usage: steam-engine-session <appid>' >&2
         exit 2
       fi
-      for name in STEAM_ENGINE_HOME KORRI_STEAM_ENGINE_CHANNEL KORRI_PROTON_CACHYOS KORRI_STEAM_LEGACYCOMPAT; do
+      for name in STEAM_ENGINE_HOME KORRI_STEAM_ENGINE_CHANNEL KORRI_PROTON_CACHYOS KORRI_STEAM_LEGACYCOMPAT KORRI_STEAM_RUNTIME; do
         if [[ "''${!name:-}" != /* || ! -d "''${!name}" ]]; then
           echo "steam-engine-session: $name must be an existing absolute directory" >&2
           exit 2
@@ -130,6 +127,18 @@ let
       exec python3 ${../engine/legacycompat-unpack.py} "$@"
     '';
   };
+  # The steam-runtime artifact's unpack program: korrid runs it on Valve's
+  # verified Steam Linux Runtime image in its unpack sandbox.
+  runtimeUnpack = pkgs.writeShellApplication {
+    name = "steam-runtime-unpack";
+    runtimeInputs = with pkgs; [
+      coreutils
+      gnused
+      gnutar
+      xz
+    ];
+    text = builtins.readFile ../engine/runtime-unpack.sh;
+  };
 in
 {
   inherit
@@ -137,6 +146,7 @@ in
     hostRun
     session
     legacycompatUnpack
+    runtimeUnpack
     fhs
     steps
     ;

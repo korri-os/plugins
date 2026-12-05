@@ -21,6 +21,9 @@ events="$channel/events.jsonl"
 root="$STEAM_ENGINE_HOME"
 steam="$root/steam"
 home="$root/home"
+# The person's copy of Valve's Steam Linux Runtime, by its version (step 6).
+runtimes="$root/runtime"
+runtime="$runtimes/$(basename "$KORRI_STEAM_RUNTIME")"
 fhs=@fhs@/bin/korri-steam-engine-fhs
 
 say() { printf 'steam-engine-session: %s\n' "$*" >&2; }
@@ -235,7 +238,7 @@ export STEAM_COMPAT_CLIENT_INSTALL_PATH="$steam"
 export STEAM_COMPAT_DATA_PATH="$steam/steamapps/compatdata/$appid"
 export STEAM_COMPAT_INSTALL_PATH="$install"
 export STEAM_COMPAT_LIBRARY_PATHS="$steam/steamapps"
-export STEAM_COMPAT_TOOL_PATHS="$KORRI_PROTON_CACHYOS"
+export STEAM_COMPAT_TOOL_PATHS="$KORRI_PROTON_CACHYOS:$runtime"
 export STEAM_COMPAT_SHADER_PATH="$steam/steamapps/shadercache/$appid"
 export STEAM_COMPAT_APP_ID="$appid" STEAM_COMPAT_PROTON=1 STEAM_COMPAT_FLAGS=search-cwd
 export SteamAppId="$appid" SteamGameId="$appid" SteamOverlayGameId="$appid"
@@ -245,10 +248,7 @@ export SteamEnv=1 SteamClientLaunch=1
 export Steam3Master=127.0.0.1:57343
 export MESA_SHADER_CACHE_DIR="$STEAM_COMPAT_SHADER_PATH"
 # The engine library a native game's Steam API loads (Valve's folder per platform).
-# The last two folders hold the libraries Proton asks for by a file name the
-# FHS loader's cache does not have (packages/proton-media-libs.nix); the
-# loader skips the folder of the other word size.
-export LD_LIBRARY_PATH="$install:@engineLibraryPath@:/usr/lib/korri-proton-compat:/usr/lib32/korri-proton-compat"
+export LD_LIBRARY_PATH="$install:@engineLibraryPath@"
 if [[ -n "${KORRI_FEX_ROOTFS:-}" ]]; then
   export FEX_ROOTFS="$KORRI_FEX_ROOTFS" FEX_APP_CONFIG_LOCATION="$KORRI_FEX_CONFIG/"
   export FEX_APP_DATA_LOCATION="$steam/fex-data/"
@@ -256,30 +256,18 @@ if [[ -n "${KORRI_FEX_ROOTFS:-}" ]]; then
 fi
 # Controllers: no Steam Input runs. The game reads Korri Seat's pads directly,
 # with the settings the spike's sessions played with (section 9, `ctl-1`).
-export PRESSURE_VESSEL_FILESYSTEMS_RW=/dev/input
+# pressure-vessel shares the host's /dev, Korri Seat's pads included.
 export SDL_JOYSTICK_DISABLE_UDEV=1 SDL_JOYSTICK_HIDAPI_STEAMXBOX=0
 unset SteamVirtualGamepadInfo_Proton EnableConfiguratorSupport \
   SDL_GAMECONTROLLER_ALLOW_STEAM_VIRTUAL_GAMEPAD SDL_GAMECONTROLLER_IGNORE_DEVICES LD_PRELOAD
-# winebus opens SDL2 (sdl2-compat, which loads SDL3) with Proton's own
-# libraries first on the search path. Say so in the log when its controller
-# start fails, before the game runs with no controller
-# (packages/controller-sdl3.nix).
-if [[ "$os" == windows ]]; then
-  proton_libs="$KORRI_PROTON_CACHYOS/files/lib/$(uname -m)-linux-gnu"
-  # shellcheck disable=SC2016
-  if ! sdl_error=$(LD_LIBRARY_PATH="$proton_libs:$LD_LIBRARY_PATH" "$fhs" python3 -c '
-import ctypes, sys
-sdl = ctypes.CDLL("libSDL2-2.0.so.0")
-sdl.SDL_GetError.restype = ctypes.c_char_p
-if sdl.SDL_Init(0x2000 | 0x1000) != 0:
-    sys.exit("SDL_Init: %s" % sdl.SDL_GetError().decode())
-' 2>&1 7>&-); then
-    say "controllers will not work: winebus cannot start SDL with this Proton: ${sdl_error##*$'\n'}"
-  fi
+# A native Linux game runs in this FHS, with the host's drivers. A Windows
+# game runs in the Steam Linux Runtime, where pressure-vessel brings the
+# host's graphics drivers in itself.
+if [[ "$os" != windows ]]; then
+  export LIBGL_DRIVERS_PATH=/run/opengl-driver/lib/dri
+  export __EGL_VENDOR_LIBRARY_DIRS=/run/opengl-driver/share/glvnd/egl_vendor.d
+  export LIBVA_DRIVERS_PATH=/run/opengl-driver/lib/dri
 fi
-export LIBGL_DRIVERS_PATH=/run/opengl-driver/lib/dri
-export __EGL_VENDOR_LIBRARY_DIRS=/run/opengl-driver/share/glvnd/egl_vendor.d
-export LIBVA_DRIVERS_PATH=/run/opengl-driver/lib/dri
 export GTK_IM_MODULE=xim
 mkdir -p "$STEAM_COMPAT_DATA_PATH" "$STEAM_COMPAT_SHADER_PATH"
 
@@ -298,6 +286,59 @@ if [[ -L "$steam/legacycompat" || ! -e "$steam/legacycompat" ]]; then
     fail 126 'Steam engine: the Steam client files are missing' "cannot link $steam/legacycompat"
 else
   fail 126 'Steam engine: the Steam client files are missing' "$steam/legacycompat is not a link"
+fi
+
+# 6. Valve's Steam Linux Runtime, which Proton runs in (ADR 0083). korrid's
+# artifact is read-only, and pressure-vessel locks and writes files beside the
+# runtime it starts, as it does in Steam's own steamapps/common. So the
+# session runs a copy in the person's engine folder, one per runtime version,
+# made once and replaced only by a new version.
+if [[ "$os" == windows && ! -f "$runtime/.korri-ready" ]]; then
+  say "copying the Steam Linux Runtime into $runtime"
+  rm -rf -- "$runtime.partial"
+  mkdir -p "$runtimes"
+  { cp -a --no-preserve=ownership "$KORRI_STEAM_RUNTIME/." "$runtime.partial/" &&
+    chmod -R u+w "$runtime.partial" &&
+    touch "$runtime.partial/.korri-ready" &&
+    rm -rf -- "$runtime" &&
+    mv -T "$runtime.partial" "$runtime"; } ||
+    refuse runtime_missing 126 'Steam engine: the Steam Linux Runtime could not be prepared' "cannot copy $KORRI_STEAM_RUNTIME"
+fi
+if [[ "$os" == windows ]]; then
+  for old in "$runtimes"/*; do
+    [[ "$old" == "$runtime" || ! -e "$old" ]] || rm -rf -- "$old"
+  done
+  # The container sees the person's Steam folder, Proton and the runtime
+  # through the STEAM_COMPAT_* paths. It also needs, read-only, the korrid
+  # artifacts the Steam folder links to: legacycompat and the engine
+  # (lsteamclient loads it from Steam's sdk link), and on ARM the FEX root
+  # file system and its config for x86 Linux helpers.
+  shared=("$KORRI_STEAM_LEGACYCOMPAT")
+  IFS=: read -ra links <<<"@engineLibraryPath@"
+  for link in "${links[@]}"; do
+    [[ -e "$link" ]] && shared+=("$(readlink -f "$link")")
+  done
+  [[ -n "${KORRI_FEX_ROOTFS:-}" ]] && shared+=("$KORRI_FEX_ROOTFS" "$KORRI_FEX_CONFIG")
+  PRESSURE_VESSEL_FILESYSTEMS_RO=$(IFS=:; printf '%s' "${shared[*]}")
+  export PRESSURE_VESSEL_FILESYSTEMS_RO
+  # Locale generation costs about 5 s per start on Thor (2026-12-05: 6.0 s
+  # against 1.2 s without it). A locale the runtime lacks falls back to C.
+  export PRESSURE_VESSEL_GENERATE_LOCALES=0
+  # The controllers winebus will see, in the log, from the runtime's own SDL2
+  # with Proton's libraries first, as winebus loads it. Beside the game, so
+  # the launch does not wait for it.
+  # shellcheck disable=SC2016
+  LD_LIBRARY_PATH="$KORRI_PROTON_CACHYOS/files/lib/$(uname -m)-linux-gnu:$LD_LIBRARY_PATH" \
+    "$fhs" "$runtime/_v2-entry-point" --verb=run -- python3 -c '
+import ctypes, os, sys
+sdl = ctypes.CDLL("libSDL2-2.0.so.0")
+sdl.SDL_GetError.restype = ctypes.c_char_p
+sdl.SDL_JoystickNameForIndex.restype = ctypes.c_char_p
+if sdl.SDL_Init(0x2000 | 0x1000) != 0:
+    sys.exit("controllers will not work: SDL_Init: %s" % sdl.SDL_GetError().decode())
+names = [sdl.SDL_JoystickNameForIndex(i).decode() for i in range(sdl.SDL_NumJoysticks())]
+print("steam-engine-session: controllers in the runtime: %d %s" % (len(names), names), file=sys.stderr)
+' 7>&- </dev/null >/dev/null &
 fi
 
 # A 1x1 X window that keeps gamescope's toplevel mapped for the whole session.
@@ -319,7 +360,10 @@ fi
 cd "$cwd" || refuse game_files_missing 126 'Steam engine: the game files are missing' "cannot enter $cwd"
 say "AppID $appid: $os entry, $EXE as $exe"
 if [[ "$os" == windows ]]; then
-  "$fhs" python3 "$KORRI_PROTON_CACHYOS/proton" waitforexitandrun "$exe" "${ARGV[@]}" 7>&- &
+  # Proton in the runtime it was built for, as Steam starts it: the runtime's
+  # entry point, then Proton's own command line (its toolmanifest.vdf).
+  "$fhs" "$runtime/_v2-entry-point" --verb=waitforexitandrun -- \
+    "$KORRI_PROTON_CACHYOS/proton" waitforexitandrun "$exe" "${ARGV[@]}" 7>&- &
 else
   "$fhs" "$exe" "${ARGV[@]}" 7>&- &
 fi

@@ -23,6 +23,7 @@ in
     korri-steam-host = engine.hostRun;
     steam-engine-session = engine.session;
     steam-legacycompat-unpack = engine.legacycompatUnpack;
+    steam-runtime-unpack = engine.runtimeUnpack;
   };
   files = {
     "steam-session" = "${steam.session}/bin/steam-session";
@@ -31,5 +32,7 @@ in
     "steam-engine-session" = "${engine.session}/bin/steam-engine-session";
     # korrid runs this on the legacycompat artifact (plugin.ts `unpack`).
     "steam-legacycompat-unpack" = "${engine.legacycompatUnpack}/bin/steam-legacycompat-unpack";
+    # korrid runs this on the steam-runtime artifact (plugin.ts `unpack`).
+    "steam-runtime-unpack" = "${engine.runtimeUnpack}/bin/steam-runtime-unpack";
   };
 }

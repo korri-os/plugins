@@ -518,9 +518,11 @@ enum Refusal {
     NoLaunchEntry,
     GameFilesMissing,
     GameFailed,
+    /// The session could not copy the Steam Linux Runtime it runs Proton in.
+    RuntimeMissing,
 }
 impl Refusal {
-    const ALL: [Refusal; 8] = [
+    const ALL: [Refusal; 9] = [
         Refusal::SessionBusy,
         Refusal::SigninTimeout,
         Refusal::InstallTimeout,
@@ -529,6 +531,7 @@ impl Refusal {
         Refusal::NoLaunchEntry,
         Refusal::GameFilesMissing,
         Refusal::GameFailed,
+        Refusal::RuntimeMissing,
     ];
     fn name(self) -> &'static str {
         match self {
@@ -540,6 +543,7 @@ impl Refusal {
             Refusal::NoLaunchEntry => "no_launch_entry",
             Refusal::GameFilesMissing => "game_files_missing",
             Refusal::GameFailed => "game_failed",
+            Refusal::RuntimeMissing => "runtime_missing",
         }
     }
     /// The words the person sees; the same as the session program's own
@@ -557,6 +561,9 @@ impl Refusal {
             Refusal::GameFilesMissing => "Steam engine: the game files are missing",
             // korri#594: the game ended with an error soon after its start.
             Refusal::GameFailed => "Steam engine: the game stopped right after it started",
+            Refusal::RuntimeMissing => {
+                "Steam engine: the Steam Linux Runtime could not be prepared"
+            }
         }
     }
     fn parse(word: &str) -> Option<Refusal> {

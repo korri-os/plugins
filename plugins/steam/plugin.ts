@@ -59,7 +59,46 @@ const LEGACYCOMPAT_FILE = {
   sha256: "sha256:8888138451bc088adb1ce222a22d63214c1d3b249a06604c844634dfd9a004b3",
   bytes: 19812282,
 }
+// Valve's Steam Linux Runtime, the container Proton runs in (korri ADR 0083,
+// amended 2026-12-05). The engine runner starts Proton through it, as Steam
+// does, so Proton's own libraries meet the runtime they were built for and
+// not this plugin's FHS. Which runtime: the `require_tool_appid` of the
+// Proton-CachyOS 11.0-20260601-slr release's own toolmanifest.vdf (read from
+// both release archives on 2026-12-05; @korri:proton's unpack drops it):
+// arm64 4185400 (Steam Linux Runtime 4.0 - Arm64), x86_64 4183110 (Steam
+// Linux Runtime 4.0). Valve publishes both as versioned images; `sha256` is
+// Valve's SHA256SUMS of that version, `bytes` its Content-Length.
+const STEAM_RUNTIME_KEY = "steam-runtime"
+const STEAM_RUNTIME_VERSION = "4.0.20261021.265997"
+const STEAM_RUNTIME_IMAGES = `https://repo.steampowered.com/steamrt4/images/${STEAM_RUNTIME_VERSION}`
 export const artifacts = {
+  "steam-runtime": {
+    id: `${PLUGIN_ID}/${STEAM_RUNTIME_KEY}`,
+    title: "Steam Linux Runtime 4.0 (Valve)",
+    platforms: {
+      "aarch64-linux": {
+        version: STEAM_RUNTIME_VERSION,
+        files: [
+          {
+            url: `${STEAM_RUNTIME_IMAGES}/SteamLinuxRuntime_4-arm64.tar.xz`,
+            sha256: "sha256:a6a6a6e915486bc54563acb18228952008c76645db97d3e555a1f690d7455061",
+            bytes: 98928800,
+          },
+        ],
+      },
+      "x86_64-linux": {
+        version: STEAM_RUNTIME_VERSION,
+        files: [
+          {
+            url: `${STEAM_RUNTIME_IMAGES}/SteamLinuxRuntime_4.tar.xz`,
+            sha256: "sha256:aa9dd1aab2173e65b631faae34b85e2c17fe323d941013154ddd2e1dce8a0910",
+            bytes: 175077288,
+          },
+        ],
+      },
+    },
+    unpack: "steam-runtime-unpack",
+  },
   "engine-package": {
     id: `${PLUGIN_ID}/engine-package`,
     title: "Steam engine (Valve)",
@@ -157,6 +196,7 @@ export const runners = {
       ...PROTON_CHOICES,
       `${PLUGIN_ID}/${ENGINE_PACKAGE_KEY}`,
       `${PLUGIN_ID}/${LEGACYCOMPAT_KEY}`,
+      `${PLUGIN_ID}/${STEAM_RUNTIME_KEY}`,
     ],
   },
 }
@@ -301,7 +341,11 @@ function prepareLaunch(input: PluginLaunchInput): PluginLaunchOutput {
   const launch = steamLaunch(input, "STEAM_ENGINE_HOME", ENGINE_FOLDER)
   return {
     ...launch,
-    env: { ...launch.env, KORRI_STEAM_LEGACYCOMPAT: requiredPath(input.artifacts, LEGACYCOMPAT_KEY) },
+    env: {
+      ...launch.env,
+      KORRI_STEAM_LEGACYCOMPAT: requiredPath(input.artifacts, LEGACYCOMPAT_KEY),
+      KORRI_STEAM_RUNTIME: requiredPath(input.artifacts, STEAM_RUNTIME_KEY),
+    },
   }
 }
 

@@ -113,6 +113,7 @@ const engineInput = () => ({
     ...launchInput().artifacts,
     "engine-package": "/var/lib/korri/cache/steam/engine-package/1792618285",
     legacycompat: "/var/lib/korri/cache/steam/legacycompat/1792618285",
+    "steam-runtime": "/var/lib/korri/cache/steam/steam-runtime/4.0.20261021.265997",
   },
 })
 
@@ -125,8 +126,33 @@ describe("Steam engine runner declaration (ADR 0083)", () => {
     expect(runners.engine.steps[0].label).toBe("Updating")
     expect(runners.engine.artifacts).toEqual([
       "@korri:fex/rootfs", "@korri:proton/cachyos", "@korri:steam/engine-package",
-      "@korri:steam/legacycompat",
+      "@korri:steam/legacycompat", "@korri:steam/steam-runtime",
     ])
+  })
+
+  test("pins the Steam Linux Runtime that Proton-CachyOS's toolmanifest names, with its unpack program", () => {
+    // require_tool_appid: arm64 4185400 (SLR 4.0 - Arm64), x86_64 4183110 (SLR 4.0).
+    const runtime = artifacts["steam-runtime"]
+    expect(runtime.id).toBe("@korri:steam/steam-runtime")
+    expect(runtime.unpack).toBe("steam-runtime-unpack")
+    expect(runtime.platforms).toEqual({
+      "aarch64-linux": {
+        version: "4.0.20261021.265997",
+        files: [{
+          url: "https://repo.steampowered.com/steamrt4/images/4.0.20261021.265997/SteamLinuxRuntime_4-arm64.tar.xz",
+          sha256: "sha256:a6a6a6e915486bc54563acb18228952008c76645db97d3e555a1f690d7455061",
+          bytes: 98928800,
+        }],
+      },
+      "x86_64-linux": {
+        version: "4.0.20261021.265997",
+        files: [{
+          url: "https://repo.steampowered.com/steamrt4/images/4.0.20261021.265997/SteamLinuxRuntime_4.tar.xz",
+          sha256: "sha256:aa9dd1aab2173e65b631faae34b85e2c17fe323d941013154ddd2e1dce8a0910",
+          bytes: 175077288,
+        }],
+      },
+    })
   })
 
   test("pins Valve's engine package by name, sha2vz and size, with no unpack program", () => {
@@ -194,6 +220,7 @@ describe("Steam engine runner declaration (ADR 0083)", () => {
         KORRI_FEX_CONFIG: "/nix/store/fex/share/fex-emu",
         KORRI_FEX_ROOTFS: "/var/lib/korri/cache/fex/rootfs/archlinux-2026-01-08-mesa-26.1.2",
         KORRI_STEAM_LEGACYCOMPAT: "/var/lib/korri/cache/steam/legacycompat/1792618285",
+        KORRI_STEAM_RUNTIME: "/var/lib/korri/cache/steam/steam-runtime/4.0.20261021.265997",
       },
       directories: ["/var/lib/korri/accounts/a/steam-engine"],
       envUnset: [],
@@ -207,6 +234,9 @@ describe("Steam engine runner declaration (ADR 0083)", () => {
     const noLegacycompat = engineInput()
     delete (noLegacycompat.artifacts as Record<string, string>).legacycompat
     expect(() => handlers["launch.prepare"](noLegacycompat)).toThrow("Steam requires legacycompat")
+    const noRuntime = engineInput()
+    delete (noRuntime.artifacts as Record<string, string>)["steam-runtime"]
+    expect(() => handlers["launch.prepare"](noRuntime)).toThrow("Steam requires steam-runtime")
     expect(() => handlers["launch.prepare"]({ ...engineInput(), ref: "401710;x" })).toThrow("provider ref")
     expect(() => handlers["launch.prepare"]({ ...launchInput(), ref: "" })).toThrow("provider ref")
   })

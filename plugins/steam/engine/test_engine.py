@@ -176,8 +176,9 @@ class LaunchEntryTests(unittest.TestCase):
 
 # What packages/engine.nix puts on the session program's PATH: coreutils,
 # gnugrep, gnused, jq, python3, util-linux (flock); systemd-notify is faked.
-SESSION_TOOLS = ["cat", "dirname", "head", "ln", "mkdir", "seq", "sleep", "stat", "tail",
-                 "timeout", "tr", "true", "grep", "sed", "jq", "python3", "flock"]
+SESSION_TOOLS = ["basename", "cat", "chmod", "cp", "dirname", "head", "ln", "mkdir", "mv", "readlink", "rm",
+                 "seq", "sleep", "stat", "tail", "timeout", "touch", "tr", "true", "uname", "grep", "sed",
+                 "jq", "python3", "flock"]
 
 
 def vz(zip_bytes):
@@ -577,6 +578,26 @@ class EngineSessionTests(unittest.TestCase):
         (artifact / "legacycompat").mkdir(parents=True)
         for name in legacycompat:
             (artifact / "legacycompat" / name).write_text("MZ")
+        # korrid's ready, read-only steam-runtime artifact. Its entry point
+        # records the verb and the container's view, then runs the command
+        # after `--` (Proton, or the session's controller probe).
+        runtime_artifact = root / "cache/steam-runtime/4.0.20261021.265997"
+        runtime_artifact.mkdir(parents=True)
+        (runtime_artifact / "VERSIONS.txt").write_text("runtime\n")
+        (runtime_artifact / "_v2-entry-point").write_text(
+            f"#!{sys.executable}\nimport json, os, sys\n"
+            "verb = sys.argv[1]\nassert sys.argv[2] == '--', sys.argv\n"
+            "if verb == '--verb=run':\n    sys.exit(0)\n"
+            f"open({str(root / 'container.json')!r}, 'w').write(json.dumps({{'verb': verb, "
+            "'here': os.path.dirname(os.path.abspath(sys.argv[0])), "
+            "'ro': os.environ.get('PRESSURE_VESSEL_FILESYSTEMS_RO'), "
+            "'locales': os.environ.get('PRESSURE_VESSEL_GENERATE_LOCALES'), "
+            "'libgl': os.environ.get('LIBGL_DRIVERS_PATH')}))\n"
+            "os.execvp(sys.executable, [sys.executable] + sys.argv[3:])\n")
+        (runtime_artifact / "_v2-entry-point").chmod(0o555)
+        for path in (runtime_artifact / "VERSIONS.txt", runtime_artifact):
+            path.chmod(0o555)
+        self.addCleanup(runtime_artifact.chmod, 0o755)
         (proton / "proton").write_text(
             "import json, os, sys, time\n"
             f"open({str(root / 'game.json')!r}, 'w').write(json.dumps({{'argv': sys.argv[1:], 'cwd': os.getcwd(), "
@@ -608,6 +629,7 @@ class EngineSessionTests(unittest.TestCase):
         env = {**os.environ, "PATH": f"{bin_dir}:{tools}",
                "STEAM_ENGINE_HOME": str(engine), "KORRI_STEAM_ENGINE_CHANNEL": str(channel),
                "KORRI_PROTON_CACHYOS": str(proton), "KORRI_STEAM_LEGACYCOMPAT": str(artifact),
+               "KORRI_STEAM_RUNTIME": str(runtime_artifact),
                "NOTIFY_SOCKET": str(root / "notify")}
         env.pop("DISPLAY", None)
         env.update(env_extra or {})
@@ -665,6 +687,48 @@ class EngineSessionTests(unittest.TestCase):
         self.assertEqual(game["legacycompat"], str(self.root / "cache/legacycompat/1792618285/legacycompat"))
         # The lock file names this session's cgroup for the host's pid translation.
         self.assertTrue((self.channel / "session.lock").read_text().startswith("/"))
+        self.assertEqual(game["env"]["STEAM_COMPAT_TOOL_PATHS"],
+                         f"{self.root / 'proton-tool'}:{self.runtime_copy()}")
+
+    def runtime_copy(self):
+        return self.root / "person/steam-engine/runtime/4.0.20261021.265997"
+
+    def test_proton_runs_in_the_persons_copy_of_the_steam_linux_runtime(self):
+        # ADR 0083 (2026-12-05): Proton never meets the FHS's libraries.
+        result = self.run_session()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        container = json.loads((self.root / "container.json").read_text())
+        self.assertEqual(container["verb"], "--verb=waitforexitandrun")
+        # pressure-vessel writes beside the runtime, so it runs a writable copy.
+        self.assertEqual(container["here"], str(self.runtime_copy()))
+        self.assertTrue((self.runtime_copy() / ".korri-ready").exists())
+        self.assertTrue(os.access(self.runtime_copy() / "VERSIONS.txt", os.W_OK))
+        self.assertEqual(container["ro"], str(self.root / "cache/legacycompat/1792618285"))
+        self.assertEqual(container["locales"], "0")
+        # The runtime brings the host's drivers itself.
+        self.assertIsNone(container["libgl"])
+
+    def test_an_older_runtime_copy_is_replaced_and_a_ready_one_reused(self):
+        def older(root, game_dir):
+            old = root / "person/steam-engine/runtime/4.0.20250101.1"
+            old.mkdir(parents=True)
+            (old / ".korri-ready").write_text("")
+            ready = root / "person/steam-engine/runtime/4.0.20261021.265997"
+            ready.mkdir()
+            (ready / ".korri-ready").write_text("")
+            (ready / "_v2-entry-point").symlink_to(root / "cache/steam-runtime/4.0.20261021.265997/_v2-entry-point")
+            (ready / "kept").write_text("")
+        result = self.run_session(prepare=older)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(sorted(p.name for p in (self.root / "person/steam-engine/runtime").iterdir()),
+                         ["4.0.20261021.265997"])
+        self.assertTrue((self.runtime_copy() / "kept").exists())
+
+    def test_a_linux_build_runs_in_the_fhs_without_the_runtime(self):
+        result = self.run_session(both=True, installed=(70301, 70303), files=("game.sh",))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse((self.root / "container.json").exists())
+        self.assertFalse((self.root / "person/steam-engine/runtime").exists())
 
     def test_a_game_that_stops_with_an_error_right_after_its_start_is_reported_as_failed(self):
         # korri#594: Korri showed such a session as completed.
