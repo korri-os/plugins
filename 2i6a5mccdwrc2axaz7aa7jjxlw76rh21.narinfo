@@ -1,0 +1,10 @@
+StorePath: /nix/store/2i6a5mccdwrc2axaz7aa7jjxlw76rh21-steam-engine-session
+URL: https://github.com/korri-os/plugins/releases/download/build-b6fb31cd70a7-steam-engine-19/0dqcjz90xyg36wflwvj53d7fmq84gvkas5gfphr9kr49h4srqcq1.nar.xz
+Compression: xz
+FileHash: sha256:0dqcjz90xyg36wflwvj53d7fmq84gvkas5gfphr9kr49h4srqcq1
+FileSize: 7872
+NarHash: sha256:0an14hlkpmh081c2x7h988f12v80c5rgkbkn30kblv5z3qjzf4gs
+NarSize: 21312
+References: 2lgg8jqyzjp60svh7kmp39kqwnig31p2-util-linux-2.42.4-bin 9l0j15jg8634hkb6d4c9y95mpxl0nhrd-jq-1.8.2-bin 9wc73n5izv0m7ppjbibi4hbr68rba1lj-gnused-4.10 c3f45pxlb81gzz4w1nym7lpznfypva7s-gnugrep-3.12 cb987zkxvsv0490753ilrvn5yk7ylgxi-coreutils-9.12 f323h2fq4csgbm8adbxks7ccpc83ij8v-korri-steam-engine-fhs fmg6kh4sx6ljgwqnxccc5j7y1ps572j5-systemd-262 nnm9gdr70ihc6zc9298mzz8jpcgaciql-bash-5.3p20 s07c44k8afma38sdda30q6cws6svyndk-x-placeholder.py xahxrjs30p3mw0a42bqg9ikgkikskw8m-python3-3.14.8 xi9ya3p1ahbz8gspp7gfsh5zz71b15ab-launch-entry.py ywrp2ja7hch8kvrj8qj2ra672x08a933-steam-engine-session-steps.sh
+Deriver: ppqzaggfvmyh5mbazp6f458846sp5qaj-steam-engine-session.drv
+Sig: korri-plugins-1:/kLR7U6IeAzn28+F1lQP2D7EBnpyZlw25kcHNE2jghrx+4SElGNAmntl8I9yIz+jcPbUMreCwdcCZFA3fLi0DA==
