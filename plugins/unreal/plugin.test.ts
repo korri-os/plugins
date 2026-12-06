@@ -2,7 +2,11 @@ import assert from "node:assert/strict"
 import { test } from "bun:test"
 import * as adapter from "./adapter"
 import * as plugin from "./plugin"
-import type { PluginComposeInput, PluginGameFacts, PluginIniStructure } from "./plugin"
+import type {
+  PluginComposeInput,
+  PluginGameFacts,
+  PluginIniStructure,
+} from "../../contracts/generated/korrid"
 
 const compose = (input: PluginComposeInput) => plugin.handlers["launch.compose"](input)
 
@@ -92,6 +96,11 @@ test("Hot Wheels: every setting lands in the section that already carries its ke
         "",
       ].join("\n"),
     },
+  ])
+  assert.deepEqual(output.appliedSettings, [
+    "video.vsync",
+    "video.render-scale",
+    "video.anisotropic-filtering",
   ])
   assert.equal(output.diagnostics, undefined)
 })
@@ -209,6 +218,7 @@ test("anisotropic filtering: 2x..16x map to the factor; off is skipped with a wa
     request({ sharedSettings: { video: { "anisotropic-filtering": "off", vsync: true } } }),
   )
   assert.equal(off.iniUpdates?.[0].content, `[${gameSection}]\nbUseVSync=True\n`)
+  assert.deepEqual(off.appliedSettings, ["video.vsync"])
   assert.deepEqual(off.diagnostics, [
     {
       code: "unreal-unsupported-value",

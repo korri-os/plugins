@@ -1,11 +1,12 @@
 import type {
-  ComposeOutput,
-  Diagnostic,
+  LaunchSettingValue,
   PluginComposeInput,
   PluginGameFile,
   PluginIniStructure,
-  SettingsTree,
-} from "./plugin"
+  PluginLaunchOutput,
+  PluginSettingsDiagnostic,
+  PluginSettingsDiagnosticSeverity,
+} from "../../contracts/generated/korrid"
 
 // The modifier id in plugin.ts's `modifiers`.
 const modifierId = "@korri:unreal/unreal"
@@ -93,7 +94,7 @@ function sectionFor(
   return undefined
 }
 
-function leaf(tree: SettingsTree | undefined, path: string): unknown {
+function leaf(tree: Record<string, LaunchSettingValue> | undefined, path: string): unknown {
   let node: unknown = tree
   for (const part of path.split(".")) {
     if (node === null || typeof node !== "object") return undefined
@@ -115,7 +116,7 @@ export function renderPercent(multiplier: number): { percent: number; changed: b
   return { percent, changed: Math.abs(percent - exact) > 1e-9 }
 }
 
-export function composeLaunch(input: PluginComposeInput): ComposeOutput {
+export function composeLaunch(input: PluginComposeInput): PluginLaunchOutput {
   if (input.modifierId !== modifierId) {
     throw new ComposeError("unreal-modifier", "Unknown Unreal modifier contribution")
   }
@@ -128,9 +129,14 @@ export function composeLaunch(input: PluginComposeInput): ComposeOutput {
   if (requested.length === 0 || input.game === undefined || !isUnreal(input.game.paths)) {
     return input.plan
   }
-  const diagnostics: Diagnostic[] = []
+  const diagnostics: PluginSettingsDiagnostic[] = []
+  // The enum is imported as a type only, so its value is written as text.
+  const warning = "warning" as PluginSettingsDiagnosticSeverity.Warning
   const skip = (path: string, code: string, message: string) =>
-    diagnostics.push({ code, severity: "warning", message, path: path.split(".") })
+    diagnostics.push({ code, severity: warning, message, path: path.split(".") })
+  // ADR 0102: the paths written, so korrid drops the runner's "not
+  // supported" warning for them.
+  const applied: string[] = []
   const file = settingsFile(input.game.files)
   if (file === undefined || file.ini === undefined) {
     for (const path of requested) {
@@ -162,7 +168,10 @@ export function composeLaunch(input: PluginComposeInput): ComposeOutput {
   if (typeof vsync === "boolean") {
     const section = sectionFor(structure, "bUseVSync", true)
     if (section === undefined) noSection(vsyncPath, "bUseVSync")
-    else write(section, "bUseVSync", vsync ? "True" : "False")
+    else {
+      write(section, "bUseVSync", vsync ? "True" : "False")
+      applied.push(vsyncPath)
+    }
   }
 
   const scale = leaf(shared, renderScalePath)
@@ -181,6 +190,7 @@ export function composeLaunch(input: PluginComposeInput): ComposeOutput {
       if (scalability !== undefined) {
         write(scalability.name, "sg.ResolutionQuality", `${percent}.000000`)
       }
+      applied.push(renderScalePath)
       if (changed) {
         skip(
           renderScalePath,
@@ -204,11 +214,14 @@ export function composeLaunch(input: PluginComposeInput): ComposeOutput {
     } else {
       const section = sectionFor(structure, "Anisotropic", false)
       if (section === undefined) noSection(anisotropyPath, "Anisotropic")
-      else write(section, "Anisotropic", String(factor))
+      else {
+        write(section, "Anisotropic", String(factor))
+        applied.push(anisotropyPath)
+      }
     }
   }
 
-  const output: ComposeOutput = { ...input.plan }
+  const output: PluginLaunchOutput = { ...input.plan }
   if (writes.size > 0) {
     const content = [...writes]
       .map(([section, keys]) =>
@@ -217,6 +230,7 @@ export function composeLaunch(input: PluginComposeInput): ComposeOutput {
       .join("\n")
     output.iniUpdates = [...(input.plan.iniUpdates ?? []), { path: file.path, content: `${content}\n` }]
   }
+  if (applied.length > 0) output.appliedSettings = applied
   if (diagnostics.length > 0) output.diagnostics = diagnostics
   return output
 }
