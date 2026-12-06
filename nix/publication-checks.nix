@@ -104,6 +104,8 @@ lib.genAttrs (builtins.attrNames libretroPackages) (_: retroarch)
   korri-plugin-eden = eden;
   eden-bench = eden;
   korri-plugin-gamescope = gamescope;
+  # Source only: manifest, host admission, tsc --strict and bun tests.
+  korri-plugin-unreal = [ "korri-unreal-plugin" ];
   korri-plugin-pyxel = pyxel;
   korri-pyxel-native-probe = pyxel;
   korri-libretro-native-probe = fantasy;
