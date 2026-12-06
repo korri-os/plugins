@@ -1,0 +1,10 @@
+StorePath: /nix/store/hw45m4k44042p2xhqvx3jz4achqfz8ya-korri-steam-host-0.1.0
+URL: https://github.com/korri-os/plugins/releases/download/build-4fe1d821801f-engine-hold/0pca4s4kxlvkf2gjdw9f8hlnssvd1fz805jqqd22ycgb2z95vdfx.nar.xz
+Compression: xz
+FileHash: sha256:0pca4s4kxlvkf2gjdw9f8hlnssvd1fz805jqqd22ycgb2z95vdfx
+FileSize: 1122760
+NarHash: sha256:1f3p71p6jzhkf5dxfxs0150bc259kaalvlxd87yb3x5s3hbd1bc1
+NarSize: 3333592
+References: 7a2cjhcgzyym5zaz6m4fksw47qvm150w-gcc-16.2.0-lib pqyiidz5mi73wv5f91d48s9plcqyj5bz-glibc-2.44-57
+Deriver: as52wpx5932nzp4x5wqmrggw73f9lnqg-korri-steam-host-0.1.0.drv
+Sig: korri-plugins-1:Cp7lhSAivduMXcvxpBRfOOuzDnKHPMKDhPeN7Zs2xznhyHye2yYAVbNXEfsjrzLFm9v2/QrKls09Ic/NsbbVDQ==

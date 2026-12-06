@@ -1,75 +1,110 @@
 {
   "latest": {
-    "@korri:fex": "build-a58f84dbc66d-steam-engine-20",
-    "@korri:proton": "build-a58f84dbc66d-steam-engine-20",
-    "@korri:steam": "build-a58f84dbc66d-steam-engine-20"
+    "@korri:fex": "build-4fe1d821801f-engine-hold",
+    "@korri:gamescope": "build-4fe1d821801f-engine-hold",
+    "@korri:proton": "build-4fe1d821801f-engine-hold",
+    "@korri:steam": "build-4fe1d821801f-engine-hold",
+    "@korri:unreal": "build-4fe1d821801f-engine-hold"
   },
   "records": [
     {
       "archive_sha256": "3e40319b4628c55c5759c1f75e7bb53416caf36bb7af96239b2324f00a2856a1",
-      "archive_url": "https://github.com/korri-os/plugins/releases/download/build-a58f84dbc66d-steam-engine-20/korri-plugin-f4b88e9a79c2dcaf9b136829590bcc72b5fe1bf1bd62836d3218927400df738d-build-a58f84dbc66d-steam-engine-20-aarch64-linux.tar",
+      "archive_url": "https://github.com/korri-os/plugins/releases/download/build-4fe1d821801f-engine-hold/korri-plugin-f4b88e9a79c2dcaf9b136829590bcc72b5fe1bf1bd62836d3218927400df738d-build-4fe1d821801f-engine-hold-aarch64-linux.tar",
       "description": "FEX x86 emulation runtime: its configuration and the pinned x86 rootfs.",
       "platform": "aarch64-linux",
       "plugin_id": "@korri:fex",
       "publicKey": "korri-plugins-1:qlK5Mgb3dYhF76WC4jGhrvL+CHsU93De7GpBFtrXb98=",
-      "release_version": "build-a58f84dbc66d-steam-engine-20",
+      "release_version": "build-4fe1d821801f-engine-hold",
       "store_path": "/nix/store/msc1ghsk2xkfjlijjpmmq70i4bbv6d0y-korri-plugin",
       "title": "FEX"
     },
     {
       "archive_sha256": "78c23bcae3d05bde54a245106421480e11fc735d0feb68006f266d93dcd995d9",
-      "archive_url": "https://github.com/korri-os/plugins/releases/download/build-a58f84dbc66d-steam-engine-20/korri-plugin-f4b88e9a79c2dcaf9b136829590bcc72b5fe1bf1bd62836d3218927400df738d-build-a58f84dbc66d-steam-engine-20-x86_64-linux.tar",
+      "archive_url": "https://github.com/korri-os/plugins/releases/download/build-4fe1d821801f-engine-hold/korri-plugin-f4b88e9a79c2dcaf9b136829590bcc72b5fe1bf1bd62836d3218927400df738d-build-4fe1d821801f-engine-hold-x86_64-linux.tar",
       "description": "FEX x86 emulation runtime: its configuration and the pinned x86 rootfs.",
       "platform": "x86_64-linux",
       "plugin_id": "@korri:fex",
       "publicKey": "korri-plugins-1:qlK5Mgb3dYhF76WC4jGhrvL+CHsU93De7GpBFtrXb98=",
-      "release_version": "build-a58f84dbc66d-steam-engine-20",
+      "release_version": "build-4fe1d821801f-engine-hold",
       "store_path": "/nix/store/syrm6sgdnlv9l0a4ggs0z9b0vscyacj5-korri-plugin",
       "title": "FEX"
     },
     {
+      "archive_sha256": "d72b47806e46a75c3dcc8217ce2096e3bc62d59a074c684ff591ade65a532532",
+      "archive_url": "https://github.com/korri-os/plugins/releases/download/build-4fe1d821801f-engine-hold/korri-plugin-191ce9cf1c3fdbaaa30811125ee214da2e1b31db6f2213997019dd89643fb34e-build-4fe1d821801f-engine-hold-aarch64-linux.tar",
+      "description": "Runs a game in nested Gamescope with scaling and a frame-rate limit.",
+      "platform": "aarch64-linux",
+      "plugin_id": "@korri:gamescope",
+      "publicKey": "korri-plugins-1:qlK5Mgb3dYhF76WC4jGhrvL+CHsU93De7GpBFtrXb98=",
+      "release_version": "build-4fe1d821801f-engine-hold",
+      "store_path": "/nix/store/0wvnlbdrrjhbcnh56qvgx4nwvf8d0yc9-korri-plugin",
+      "title": "Gamescope"
+    },
+    {
+      "archive_sha256": "a73b36b85face442a79dbe26c0a15f7bc27b7f5499561cb5e4437ac9f1834ac4",
+      "archive_url": "https://github.com/korri-os/plugins/releases/download/build-4fe1d821801f-engine-hold/korri-plugin-191ce9cf1c3fdbaaa30811125ee214da2e1b31db6f2213997019dd89643fb34e-build-4fe1d821801f-engine-hold-x86_64-linux.tar",
+      "description": "Runs a game in nested Gamescope with scaling and a frame-rate limit.",
+      "platform": "x86_64-linux",
+      "plugin_id": "@korri:gamescope",
+      "publicKey": "korri-plugins-1:qlK5Mgb3dYhF76WC4jGhrvL+CHsU93De7GpBFtrXb98=",
+      "release_version": "build-4fe1d821801f-engine-hold",
+      "store_path": "/nix/store/m1v3fgiafxkfv7cl7vjv2g5ihkpcw2x6-korri-plugin",
+      "title": "Gamescope"
+    },
+    {
       "archive_sha256": "7ed567007be161453284803a437ab38d86bbc422b2458e52a439698e5374c153",
-      "archive_url": "https://github.com/korri-os/plugins/releases/download/build-a58f84dbc66d-steam-engine-20/korri-plugin-bf8a2e7ae8b462321f88a44a74ed79b6b5e2edaedaf2c69beb5db1833dc59d94-build-a58f84dbc66d-steam-engine-20-aarch64-linux.tar",
+      "archive_url": "https://github.com/korri-os/plugins/releases/download/build-4fe1d821801f-engine-hold/korri-plugin-bf8a2e7ae8b462321f88a44a74ed79b6b5e2edaedaf2c69beb5db1833dc59d94-build-4fe1d821801f-engine-hold-aarch64-linux.tar",
       "description": "Proton compatibility tools: the pinned Proton-CachyOS build for this device.",
       "platform": "aarch64-linux",
       "plugin_id": "@korri:proton",
       "publicKey": "korri-plugins-1:qlK5Mgb3dYhF76WC4jGhrvL+CHsU93De7GpBFtrXb98=",
-      "release_version": "build-a58f84dbc66d-steam-engine-20",
+      "release_version": "build-4fe1d821801f-engine-hold",
       "store_path": "/nix/store/4096cani8za77vxhbpbgf7sspfz61wz0-korri-plugin",
       "title": "Proton"
     },
     {
       "archive_sha256": "e821e051dba0a400435b55f00450b24416f80e7c7963810e67380e91b9457def",
-      "archive_url": "https://github.com/korri-os/plugins/releases/download/build-a58f84dbc66d-steam-engine-20/korri-plugin-bf8a2e7ae8b462321f88a44a74ed79b6b5e2edaedaf2c69beb5db1833dc59d94-build-a58f84dbc66d-steam-engine-20-x86_64-linux.tar",
+      "archive_url": "https://github.com/korri-os/plugins/releases/download/build-4fe1d821801f-engine-hold/korri-plugin-bf8a2e7ae8b462321f88a44a74ed79b6b5e2edaedaf2c69beb5db1833dc59d94-build-4fe1d821801f-engine-hold-x86_64-linux.tar",
       "description": "Proton compatibility tools: the pinned Proton-CachyOS build for this device.",
       "platform": "x86_64-linux",
       "plugin_id": "@korri:proton",
       "publicKey": "korri-plugins-1:qlK5Mgb3dYhF76WC4jGhrvL+CHsU93De7GpBFtrXb98=",
-      "release_version": "build-a58f84dbc66d-steam-engine-20",
+      "release_version": "build-4fe1d821801f-engine-hold",
       "store_path": "/nix/store/2x6bz1f3jhb3s7j0p354js65q7xsch6r-korri-plugin",
       "title": "Proton"
     },
     {
-      "archive_sha256": "ef1b293277fb040e31989093f9aa1b5dbe2dd71ff473be73664fd74f7ccd2419",
-      "archive_url": "https://github.com/korri-os/plugins/releases/download/build-a58f84dbc66d-steam-engine-20/korri-plugin-23115467c957d591834e001e3bf49396555fff118952ec4694bd79b3f7c4b29d-build-a58f84dbc66d-steam-engine-20-aarch64-linux.tar",
+      "archive_sha256": "a20bc326e8d6c7d8e91e6d157af15e97eba1f4064724af5aad74a427f45f7ae4",
+      "archive_url": "https://github.com/korri-os/plugins/releases/download/build-4fe1d821801f-engine-hold/korri-plugin-23115467c957d591834e001e3bf49396555fff118952ec4694bd79b3f7c4b29d-build-4fe1d821801f-engine-hold-aarch64-linux.tar",
       "description": "Runs Steam content through the native session program.",
       "platform": "aarch64-linux",
       "plugin_id": "@korri:steam",
       "publicKey": "korri-plugins-1:qlK5Mgb3dYhF76WC4jGhrvL+CHsU93De7GpBFtrXb98=",
-      "release_version": "build-a58f84dbc66d-steam-engine-20",
-      "store_path": "/nix/store/8rplvslbn6yajs5dbnfhnxf78y87yk1l-korri-plugin",
+      "release_version": "build-4fe1d821801f-engine-hold",
+      "store_path": "/nix/store/7al0i03a49wz1s5ghcfr9a5b16psqsi9-korri-plugin",
       "title": "Steam"
     },
     {
-      "archive_sha256": "90efbdc3914e679029ed3dbcbb4b35eea9730ee270a1a1c21bad1eb3b7eda5e9",
-      "archive_url": "https://github.com/korri-os/plugins/releases/download/build-a58f84dbc66d-steam-engine-20/korri-plugin-23115467c957d591834e001e3bf49396555fff118952ec4694bd79b3f7c4b29d-build-a58f84dbc66d-steam-engine-20-x86_64-linux.tar",
+      "archive_sha256": "709908031f30dfc567fdf3d2a64a5b9f6bdd020d96690eebb6b2c7e107cf9eca",
+      "archive_url": "https://github.com/korri-os/plugins/releases/download/build-4fe1d821801f-engine-hold/korri-plugin-23115467c957d591834e001e3bf49396555fff118952ec4694bd79b3f7c4b29d-build-4fe1d821801f-engine-hold-x86_64-linux.tar",
       "description": "Runs Steam content through the native session program.",
       "platform": "x86_64-linux",
       "plugin_id": "@korri:steam",
       "publicKey": "korri-plugins-1:qlK5Mgb3dYhF76WC4jGhrvL+CHsU93De7GpBFtrXb98=",
-      "release_version": "build-a58f84dbc66d-steam-engine-20",
-      "store_path": "/nix/store/d3nxiz2b6y5mxndpd9ayj09qjr6y1brp-korri-plugin",
+      "release_version": "build-4fe1d821801f-engine-hold",
+      "store_path": "/nix/store/w9yls2b8zs12qj0bi5zqdy5jsmd6xxms-korri-plugin",
       "title": "Steam"
+    },
+    {
+      "archive_sha256": "202b781c95b8e70d758fb5d2069a801c8f64095fbdb52fbaabc512831cb0c4e8",
+      "archive_url": "https://github.com/korri-os/plugins/releases/download/build-4fe1d821801f-engine-hold/korri-plugin-f6261f9af794593b12f2cfdac46850c321b21cc42aca7add52d5603e8de9e837-build-4fe1d821801f-engine-hold-any.tar",
+      "description": "Writes Korri's vsync, render scale and anisotropic filtering into an Unreal game's GameUserSettings.ini.",
+      "platform": "any",
+      "plugin_id": "@korri:unreal",
+      "publicKey": "korri-plugins-1:qlK5Mgb3dYhF76WC4jGhrvL+CHsU93De7GpBFtrXb98=",
+      "release_version": "build-4fe1d821801f-engine-hold",
+      "store_path": "/nix/store/ah6jjqfp8hjprg8i46m7acx0s3sf8nmc-korri-plugin",
+      "title": "Unreal Engine settings"
     }
   ]
 }

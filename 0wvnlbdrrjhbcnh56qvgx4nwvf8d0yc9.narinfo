@@ -1,0 +1,10 @@
+StorePath: /nix/store/0wvnlbdrrjhbcnh56qvgx4nwvf8d0yc9-korri-plugin
+URL: https://github.com/korri-os/plugins/releases/download/build-4fe1d821801f-engine-hold/1kyd1kxk1ywsrsg59f7sw48fnlgjbmqz9gqcsc5xz4mgv6ix7spc.nar.xz
+Compression: xz
+FileHash: sha256:1kyd1kxk1ywsrsg59f7sw48fnlgjbmqz9gqcsc5xz4mgv6ix7spc
+FileSize: 6036
+NarHash: sha256:1hsz8nf0mr38v42yv0sfwf7sih951zbpsak494xbfilg09vyp6hn
+NarSize: 20696
+References: 3kdnm3ncj0j62pn5ldwsahqk4almwnbp-gamescope-display-change imhp190gf3q9kj429vbvmjqi41yipn7s-gamescope-3.16.31
+Deriver: yrbd4x12iyhfylz66hvqm0jdngwx36ia-korri-plugin.drv
+Sig: korri-plugins-1:Jz4uucXZQnDIBWYyWryXFor7nPPN0A8Ka2eWqL8975WhPaXgphfCz6NvKa7VbfGQbB3JJV5sRH4vWDeBbEJ8Dw==
