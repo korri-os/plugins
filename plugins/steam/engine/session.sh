@@ -351,8 +351,12 @@ fi
 # Without it gamescope 3.16.31 can ack a configure that sway dropped and abort
 # (xdg_wm_base error 4) when the first Wine windows map and vanish at once
 # (spike FINDINGS section 9: 7 of 17 launches aborted before, 0 of 29 after).
+# Only inside gamescope, whose children carry GAMESCOPE_WAYLAND_DISPLAY.
+# Without gamescope (Thor, 2026-12-05) the window is a second sway window of
+# the launch: korrid refuses to pick one ("several windows found for exact
+# launch"), never hands the pads to the game, and the game gets no input.
 placeholder=""
-if [[ -n "${DISPLAY:-}" ]]; then
+if [[ -n "${DISPLAY:-}" && -n "${GAMESCOPE_WAYLAND_DISPLAY:-}" ]]; then
   "$fhs" python3 @placeholder@ 7>&- &
   placeholder=$!
 fi

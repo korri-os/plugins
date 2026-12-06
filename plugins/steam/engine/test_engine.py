@@ -606,12 +606,15 @@ class EngineSessionTests(unittest.TestCase):
             "'STEAM_COMPAT_TOOL_PATHS', 'SDL_JOYSTICK_HIDAPI_STEAMXBOX')}}))\n"
             "time.sleep(0.5)\n"
             f"sys.exit({game_status})\n")
+        # The x-placeholder window: a stand-in that only records that it ran.
+        placeholder = root / "x-placeholder.py"
+        placeholder.write_text(f"open({str(root / 'placeholder-ran')!r}, 'w').write('x')\n")
         steps = subprocess.check_output(["bun", str(STEAM / "packages/session-steps.ts"), "engine"], text=True)
         (root / "steps.sh").write_text(steps)
         script = (HERE / "session.sh").read_text()
         for name, value in {"fhs": str(root / "fhs"), "steps": str(root / "steps.sh"),
                             "launchEntry": str(HERE / "launch-entry.py"),
-                            "placeholder": str(HERE / "x-placeholder.py"),
+                            "placeholder": str(placeholder),
                             "engineLibraryPath": "$steam/linuxarm64", "sdkLink": "sdkarm64"}.items():
             script = script.replace(f"@{name}@", value)
         (root / "session.sh").write_text(script)
@@ -725,6 +728,22 @@ class EngineSessionTests(unittest.TestCase):
             str(self.root / "cache/legacycompat/1792618285"),
             str(self.root / "cache/engine-package/1792618285/linuxarm64"),
         ])
+
+    def test_the_placeholder_window_runs_only_inside_gamescope(self):
+        # Thor, 2026-12-05: without gamescope it was a second window of the
+        # launch, korrid could not pick the game's window, and the pads never
+        # reached the game.
+        marker = None
+
+        def stand_in(root, game_dir):
+            nonlocal marker
+            marker = root / "placeholder-ran"
+        for env_extra, expected in (({"DISPLAY": ":0"}, False),
+                                    ({"DISPLAY": ":0", "GAMESCOPE_WAYLAND_DISPLAY": "gamescope-0"}, True)):
+            with self.subTest(env=env_extra):
+                result = self.run_session(prepare=stand_in, env_extra=env_extra)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(marker.exists(), expected)
 
     def test_an_older_runtime_copy_is_replaced_and_a_ready_one_reused(self):
         def older(root, game_dir):
