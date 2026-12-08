@@ -121,21 +121,7 @@ let
     cp ${pluginSource} "$out/plugin.ts"
     chmod u+w "$out/retroarch.ts" "$out/settings.ts" "$out/plugin.ts"
   '';
-in
-assert lib.assertMsg (!lib.elem name frontendKeys) (
-  "libretro catalogue entry ${name} collides with the RetroArch frontend key "
-  + "${name}. Rename the catalogue entry; a core may not replace a frontend "
-  + "package or file."
-);
-# The package is what a device installs. The source is exposed beside it so
-# checks and fixtures can read the exact generated text.
-(mkPlugin {
-  publisher.namespace = "@korri";
-  inherit source;
-  # The runner carries its own frontend and its own core. Two cores installed
-  # together share one RetroArch store path; they never share a dependency the
-  # player can remove.
-  plugin =
+  definition =
     { pkgs }:
     {
       # RetroArch 1.22.2's GET_STATUS reads the current core's info record and
@@ -151,10 +137,58 @@ assert lib.assertMsg (!lib.elem name frontendKeys) (
         core-info = "${pkgs.libretro-core-info}/share/retroarch/cores";
       };
     };
+
+  # DEV-ONLY (Korri plugin-model sketch, services/korrid/src/dev_plugins.rs):
+  # the same generated source with a placeholder `programs` export, one
+  # program per file key, each naming nix/dev-programs.nix's output for it.
+  # nix/dev-plugins-libretro.sh copies it to dev-plugins/<name>/.
+  devPrograms = pkgs.writeText "korri-core-dev-programs-${name}.ts" (
+    ''
+      // DEV-ONLY (Korri dev_plugins): the programs come from this repository's flake.
+      // Placeholder shape, not approved: programs.<name>.nix = { flake, run? }.
+      export const programs = {
+    ''
+    + lib.concatMapStrings (
+      key:
+      let
+        file = builtins.unsafeDiscardStringContext (definition { inherit pkgs; }).files.${key};
+        run = builtins.elemAt (builtins.match "/nix/store/[^/]+/(.+)" file) 0;
+      in
+      "  ${json key}: { nix: { flake: ${json "../..#dev.${name}.${key}"}, run: ${json run} } },\n"
+    ) (lib.attrNames (definition { inherit pkgs; }).files)
+    + "}\n"
+  );
+  devSource = pkgs.runCommand "korri-core-dev-source-${name}" { } ''
+    cp -r ${source} "$out"
+    chmod -R u+w "$out"
+    marker='export const runners = {'
+    test "$(grep -cxF "$marker" "$out/plugin.ts")" = 1
+    { sed "/^$marker\$/,\$d" "$out/plugin.ts"
+      cat ${devPrograms}
+      sed -n "/^$marker\$/,\$p" "$out/plugin.ts"
+    } > "$out/plugin.ts.new"
+    mv "$out/plugin.ts.new" "$out/plugin.ts"
+  '';
+in
+assert lib.assertMsg (!lib.elem name frontendKeys) (
+  "libretro catalogue entry ${name} collides with the RetroArch frontend key "
+  + "${name}. Rename the catalogue entry; a core may not replace a frontend "
+  + "package or file."
+);
+# The package is what a device installs. The source is exposed beside it so
+# checks and fixtures can read the exact generated text.
+(mkPlugin {
+  publisher.namespace = "@korri";
+  inherit source;
+  # The runner carries its own frontend and its own core. Two cores installed
+  # together share one RetroArch store path; they never share a dependency the
+  # player can remove.
+  plugin = definition;
 }).overrideAttrs
   (old: {
     passthru = (old.passthru or { }) // {
-      inherit source coreInfo;
+      inherit source coreInfo devSource;
       generatedPlugin = pluginSource;
+      definition = definition { inherit pkgs; };
     };
   })
