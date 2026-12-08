@@ -326,8 +326,51 @@ flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
         exec python3 ${./github-cache.py} "$@"
       '';
     };
+    # DEV-ONLY (Korri plugin-model sketch, dev_plugins): every plugin.nix with
+    # files, evaluated with the same arguments as its mkPlugin call above.
+    # nix/dev-programs.nix turns each file key into `dev.<plugin>.<key>`, which
+    # dev-plugins/<plugin>/plugin.ts names. Plugins with no files have none.
+    devDefinitions = {
+      tailscale = import ../plugins/tailscale/plugin.nix { inherit pkgs; };
+      retroarch = retroarchDefinition;
+      ssh = import ../plugins/ssh/plugin.nix { inherit pkgs; };
+      sunshine = sunshineDefinition;
+      bitsybox = import ../plugins/bitsybox/plugin.nix { inherit bitsyboxPackage; };
+      pyxel = import ../plugins/pyxel/plugin.nix { pyxelPackage = pyxel.package; };
+      solarus = import ../plugins/solarus/plugin.nix { inherit solarusPackage; };
+      cemu = import ../plugins/cemu/plugin.nix { inherit cemuPackage; };
+      eden = import ../plugins/eden/plugin.nix { inherit edenPackage; };
+      zquest-classic = import ../plugins/zquest-classic/plugin.nix { launcher = zquestLauncher; };
+      gamescope = import ../plugins/gamescope/plugin.nix { inherit gamescopePackage pkgs; };
+      fex = import ../plugins/fex/plugin.nix { inherit pkgs; };
+      proton = import ../plugins/proton/plugin.nix { inherit pkgs protonToolName; };
+      steam = import ../plugins/steam/plugin.nix {
+        inherit pkgs;
+        engineMap = steam-engine-map;
+      };
+      starter-pack = starterPackDefinition;
+    }
+    // pkgs.lib.optionalAttrs hasViewer { viewer = viewerDefinition; }
+    // pkgs.lib.mapAttrs (_: package: package.definition) devCores;
+    # The generated core plugins offered on this system, by plugin name, under
+    # the same rule as publicationPlatforms below.
+    devCores = pkgs.lib.mapAttrs (name: _: libretro.packages."korri-plugin-${name}") (
+      pkgs.lib.filterAttrs (
+        _: spec: pkgs.lib.meta.availableOn pkgs.stdenv.hostPlatform spec.core
+      ) libretro.catalogue
+    );
   in
   {
+    # DEV-ONLY: see devDefinitions. legacyPackages, so `nix flake show` and
+    # `nix flake check` do not walk it. `dev-sources.<core>` is the generated
+    # libretro dev plugin folder that nix/dev-plugins-libretro.sh copies.
+    legacyPackages = {
+      dev = import ./dev-programs.nix {
+        inherit (pkgs) lib;
+        definitions = devDefinitions;
+      };
+      dev-sources = pkgs.lib.mapAttrs (_: package: package.devSource) devCores;
+    };
     packages = {
       korri-plugin-tailscale = tailscalePackage;
       korri-plugin-retroarch = retroarchPackage;
