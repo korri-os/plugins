@@ -29,10 +29,9 @@ export const runners = {
 }
 export const handlers = createHandlers(runners)
 export const controls = {
-  openMenu: {
+  "open-menu": {
     order: 0,
-    id: "@korri:melonds/open-menu",
-    owner: { kind: "runner", id: "@korri:melonds/melonds" },
+    owner: { kind: "runner", id: "melonds" },
     label: "Open RetroArch menu",
     interaction: { kind: "command" },
     effect: "@korri:retroarch/open-menu",
@@ -40,8 +39,7 @@ export const controls = {
   },
   quit: {
     order: 1,
-    id: "@korri:melonds/quit",
-    owner: { kind: "runner", id: "@korri:melonds/melonds" },
+    owner: { kind: "runner", id: "melonds" },
     label: "Quit game",
     interaction: { kind: "command" },
     effect: "@korri:retroarch/quit",

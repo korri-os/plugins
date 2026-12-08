@@ -9,5 +9,5 @@ export const programs = {
   "retroarch-settings": { nix: { flake: "../..#dev.retroarch.retroarch-settings", run: "settings.json" } },
 }
 export const families = {
-  retroarch: { id: "@korri:retroarch", title: "RetroArch" },
+  retroarch: { title: "RetroArch" },
 }

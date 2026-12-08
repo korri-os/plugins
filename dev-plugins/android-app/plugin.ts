@@ -17,7 +17,7 @@ export const title = "Android"
 export const description = "Plays games installed on this Android device."
 
 export const discovery = [
-  { id: "@korri:android-app/installed-apps", title: "Installed Android games" },
+  { key: "installed-apps", title: "Installed Android games" },
 ]
 
 export const systems = {
