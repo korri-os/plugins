@@ -29,7 +29,7 @@ export const programs = {
 }
 
 export const modifiers = {
-  gamescope: { id: "@korri:gamescope/gamescope", displayChange: "display-change" },
+  gamescope: { displayChange: "display-change" },
 }
 export const handlers = {
   "launch.compose": composeLaunch,

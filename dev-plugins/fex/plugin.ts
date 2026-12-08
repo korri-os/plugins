@@ -20,7 +20,6 @@ export const programs = {
 // `bytes` is each server's Content-Length, read on 2026-10-19.
 export const artifacts = {
   rootfs: {
-    id: "@korri:fex/rootfs",
     platforms: {
       // FEX runs x86 code on ARM only; an x86_64 device skips this artifact.
       "aarch64-linux": {

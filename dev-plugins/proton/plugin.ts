@@ -20,7 +20,6 @@ export const programs = {
 // writes it into compatibilitytool.vdf, where the Steam plugin reads it.
 export const artifacts = {
   cachyos: {
-    id: "@korri:proton/cachyos",
     platforms: {
       "aarch64-linux": {
         version: "11.0-20260601-slr-arm64",

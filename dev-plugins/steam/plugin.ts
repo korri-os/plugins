@@ -9,13 +9,13 @@ export const name = "steam"
 export const title = "Steam"
 export const description = "Runs Steam content through the native session program."
 
-// This plugin's id. Declarations use full ids, as the published @korri:fex
-// and @korri:proton do. A sideloaded test build under another publisher
-// rewrites this one string in its scratch copy; the repository keeps @korri.
-const PLUGIN_ID = "@korri:steam"
+// Korri ADR 0045: this plugin names its own records by key, and korrid
+// derives their ids from the plugin id. Its source holds no namespace, so the
+// same source loads under any publisher. Other plugins' records are named by
+// full id.
 
 export const discovery = [
-  { id: `${PLUGIN_ID}/installed-apps`, title: "Steam installed apps" },
+  { key: "installed-apps", title: "Steam installed apps" },
 ]
 
 export const systems = {
@@ -73,7 +73,6 @@ const STEAM_RUNTIME_VERSION = "4.0.20261021.265997"
 const STEAM_RUNTIME_IMAGES = `https://repo.steampowered.com/steamrt4/images/${STEAM_RUNTIME_VERSION}`
 export const artifacts = {
   "steam-runtime": {
-    id: `${PLUGIN_ID}/${STEAM_RUNTIME_KEY}`,
     title: "Steam Linux Runtime 4.0 (Valve)",
     platforms: {
       "aarch64-linux": {
@@ -100,7 +99,6 @@ export const artifacts = {
     unpack: "steam-runtime-unpack",
   },
   "engine-package": {
-    id: `${PLUGIN_ID}/engine-package`,
     title: "Steam engine (Valve)",
     platforms: {
       "aarch64-linux": {
@@ -126,7 +124,6 @@ export const artifacts = {
     },
   },
   legacycompat: {
-    id: `${PLUGIN_ID}/${LEGACYCOMPAT_KEY}`,
     title: "Steam Windows client files (Valve)",
     platforms: {
       "aarch64-linux": {
@@ -203,9 +200,9 @@ export const runners = {
     artifacts: [
       ...FEX_CHOICES,
       ...PROTON_CHOICES,
-      `${PLUGIN_ID}/${ENGINE_PACKAGE_KEY}`,
-      `${PLUGIN_ID}/${LEGACYCOMPAT_KEY}`,
-      `${PLUGIN_ID}/${STEAM_RUNTIME_KEY}`,
+      ENGINE_PACKAGE_KEY,
+      LEGACYCOMPAT_KEY,
+      STEAM_RUNTIME_KEY,
     ],
   },
 }
@@ -236,10 +233,11 @@ const settingChoices: Record<string, { title: string; description: string; choic
   },
 }
 const SETTINGS_REVISION = "1"
-const runnerIds = [`${PLUGIN_ID}/steam`, `${PLUGIN_ID}/engine`]
+/** A runner id `P/<key>` korrid passes in: this plugin's runner key. */
+const runnerKey = (id: string) => id.slice(id.indexOf("/") + 1)
 
 function describeSettings(input: { id: string }) {
-  if (!runnerIds.includes(input.id)) throw new Error(`Unknown settings contribution: ${input.id}`)
+  if (!(runnerKey(input.id) in runners)) throw new Error(`Unknown settings contribution: ${input.id}`)
   const properties: Record<string, SettingLeaf> = {}
   for (const [key, setting] of Object.entries(settingChoices)) {
     properties[key] = {
@@ -342,7 +340,7 @@ function steamLaunch(
 }
 
 function prepareLaunch(input: PluginLaunchInput): PluginLaunchOutput {
-  if (input.runnerId !== `${PLUGIN_ID}/engine`) {
+  if (runnerKey(input.runnerId) !== "engine") {
     return steamLaunch(input, "STEAM_HOME", "steam")
   }
   // korrid passes this plugin's own artifacts under their local keys.
@@ -421,11 +419,9 @@ function parseVdf(content: string): VdfObject {
 }
 
 // korrid passes the plugin's own id in the discovery input (ADR 0045: no
-// namespace in plugin source).
-// Only the manifest files are read, so the handler works with the discovery
-// input of every korrid contract (with or without its later fields).
+// namespace in plugin source). The provider is that id, the runner `id/steam`.
 function discoverInstalledApps(
-  input: Pick<ReleaseDiscoveryInput, "files">,
+  input: Pick<ReleaseDiscoveryInput, "pluginId" | "files">,
 ): ProviderRefReleaseObservation[] {
   const observations: ProviderRefReleaseObservation[] = []
   for (const file of input.files) {
@@ -452,9 +448,9 @@ function discoverInstalledApps(
         kind: "provider-ref-release",
         confidence: "high",
         source: { relativePath: file.relativePath },
-        target: { provider: PLUGIN_ID, ref: appid },
+        target: { provider: input.pluginId, ref: appid },
         release: { id: "steam", title, system: "steam" },
-        launch: { use: `${PLUGIN_ID}/steam` },
+        launch: { use: `${input.pluginId}/steam` },
       })
     } catch {
       // A partial manifest is not an installed game.
