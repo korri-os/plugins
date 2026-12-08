@@ -24,7 +24,6 @@ const safeRelativePath = (path: string) =>
 const systemExtensions: Record<string, string[]> = { gb: ["gb", "dmg", "sgb"] }
 const headerRules: Record<string, { size: number; hex: string }> = {}
 
-const pluginId = "@korri:homebrewhub"
 const { artifacts, games } = plugin
 
 describe("Homebrew Hub declaration", () => {
@@ -36,7 +35,6 @@ describe("Homebrew Hub declaration", () => {
   test("declares 2048gb exactly", () => {
     expect(artifacts).toStrictEqual({
       "2048gb": {
-        id: "@korri:homebrewhub/2048gb",
         version: "3ea2376b15b3",
         title: "2048gb",
         files: [
@@ -55,8 +53,8 @@ describe("Homebrew Hub declaration", () => {
           "3ea2376b15b3": {
             system: "gb",
             hashes: ["sha256:3ea2376b15b34bd26b10e6b31d2753bf8b086098dbdb5ee84d9c0f03d66d3d7f"],
-            artifacts: ["@korri:homebrewhub/2048gb"],
-            file: { artifact: "@korri:homebrewhub/2048gb", path: "2048.gb" },
+            artifacts: ["2048gb"],
+            file: { artifact: "2048gb", path: "2048.gb" },
           },
         },
       },
@@ -66,7 +64,8 @@ describe("Homebrew Hub declaration", () => {
   test("every artifact passes korrid's artifact admission", () => {
     for (const [key, artifact] of Object.entries(artifacts)) {
       expect(key).toMatch(segment)
-      expect(artifact.id).toBe(`${pluginId}/${key}`)
+      // korrid derives the id `<pluginId>/<key>` (Korri ADR 0045); none is authored.
+      expect("id" in artifact).toBe(false)
       expect(artifact.version).toMatch(/^[^./][^/\u0000-\u001f]*$/)
       expect(artifact.files.length).toBeGreaterThan(0)
       for (const file of artifact.files) {
@@ -85,7 +84,8 @@ describe("Homebrew Hub declaration", () => {
         expect(releaseKey).toMatch(segment)
         expect(release.artifacts).toContain(release.file.artifact)
         expect(safeRelativePath(release.file.path)).toBe(true)
-        const artifact = Object.values(artifacts).find(a => a.id === release.file.artifact)!
+        // Korri ADR 0045: a release names its own artifact by bare key.
+        const artifact = artifacts[release.file.artifact as keyof typeof artifacts]!
         expect(artifact).toBeDefined()
         // No unpack: the ready directory holds the file named by the URL's
         // percent-decoded last segment, and that file is the content file.

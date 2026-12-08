@@ -153,12 +153,14 @@ Sign-in, when needed, remains a manual step in Steam.
 
 ## Engine runner (`engine`, Core ADR 0083)
 
-`plugin.ts` declares full ids, as the published `@korri:fex` and
-`@korri:proton` do: runners `@korri:steam/steam` and `@korri:steam/engine`,
+`plugin.ts` names its own records by key, and korrid derives their ids
+(Korri ADR 0045): runners `@korri:steam/steam` and `@korri:steam/engine`,
 artifact `@korri:steam/engine-package`, discovery
-`@korri:steam/installed-apps`. They are built from one constant, `PLUGIN_ID`.
-A sideloaded test build under another publisher rewrites that one line in
-its own scratch copy; the repository keeps `@korri`.
+`@korri:steam/installed-apps`. The engine runner names its own artifacts by
+key and the FEX and Proton artifacts by full id. The handlers take the plugin
+id from what korrid passes in: the runner id in launch and settings input, and
+`pluginId` in discovery input. The source names no namespace of its own, so
+the same source loads under any publisher.
 
 A second, opt-in runner that plays Steam games through Valve's engine
 (`steamclient.so`) with no Steam client and no Steam UI. The client runner

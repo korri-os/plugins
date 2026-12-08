@@ -22,7 +22,7 @@ let
   count = needle: (builtins.length (builtins.split needle text) - 1) / 2;
   # The literal newlines keep a commented-out `// version:` from matching.
   match = builtins.match (
-    ''.*cachyos: [{][[:space:]]*id: "@korri:proton/cachyos",[[:space:]]*platforms: [{].*''
+    ''.*cachyos: [{][[:space:]]*platforms: [{].*''
     + "\n"
     + ''[ ]*"${system}": [{]''
     + "\n"

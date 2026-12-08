@@ -2,12 +2,13 @@ import { describe, expect, test } from "bun:test"
 import * as plugin from "./plugin"
 import { artifacts, discovery, handlers, runners } from "./plugin"
 
-// Declarations use full ids, as the published @korri:fex and @korri:proton.
+// The plugin id korrid passes in; the source itself names no namespace.
 const ID = "@korri:steam"
 
 const manifest = (fields = "") =>
   `"AppState" { "appid" "401710" "StateFlags" "4" "name" "Flinthook" ${fields} }`
-const discover = (text: string) => handlers["discovery.discover"]({
+const discover = (text: string, pluginId = ID) => handlers["discovery.discover"]({
+  pluginId,
   files: [{ relativePath: "steamapps/appmanifest_401710.acf", text }],
 })
 
@@ -72,8 +73,8 @@ describe("Steam launch declaration", () => {
 })
 
 describe("Steam installed manifest declaration", () => {
-  test("declares its closed provider by full id and names the installed game from VDF", () => {
-    expect(discovery).toEqual([{ id: "@korri:steam/installed-apps", title: "Steam installed apps" }])
+  test("declares its closed provider by key and names the installed game from VDF", () => {
+    expect(discovery).toEqual([{ key: "installed-apps", title: "Steam installed apps" }])
     expect(discover(manifest())).toEqual([{
       kind: "provider-ref-release",
       confidence: "high",
@@ -82,6 +83,11 @@ describe("Steam installed manifest declaration", () => {
       release: { id: "steam", title: "Flinthook", system: "steam" },
       launch: { use: "@korri:steam/steam" },
     }])
+    // Under another publisher the same source reports that publisher's ids.
+    expect(discover(manifest(), "@dev:steam")[0]).toMatchObject({
+      target: { provider: "@dev:steam" },
+      launch: { use: "@dev:steam/steam" },
+    })
   })
 
   test("skips partial, corrupt, mismatched and unnamed manifests", () => {
@@ -125,15 +131,15 @@ describe("Steam engine runner declaration (ADR 0083)", () => {
     expect(runners.engine.steps.map(step => step.key)).toEqual(["update", "sync", "game"])
     expect(runners.engine.steps[0].label).toBe("Updating")
     expect(runners.engine.artifacts).toEqual([
-      "@korri:fex/rootfs", "@korri:proton/cachyos", "@korri:steam/engine-package",
-      "@korri:steam/legacycompat", "@korri:steam/steam-runtime",
+      "@korri:fex/rootfs", "@korri:proton/cachyos", "engine-package",
+      "legacycompat", "steam-runtime",
     ])
   })
 
   test("pins the Steam Linux Runtime that Proton-CachyOS's toolmanifest names, with its unpack program", () => {
     // require_tool_appid: arm64 4185400 (SLR 4.0 - Arm64), x86_64 4183110 (SLR 4.0).
     const runtime = artifacts["steam-runtime"]
-    expect(runtime.id).toBe("@korri:steam/steam-runtime")
+    expect("id" in runtime).toBe(false)
     expect(runtime.unpack).toBe("steam-runtime-unpack")
     expect(runtime.platforms).toEqual({
       "aarch64-linux": {
@@ -157,7 +163,7 @@ describe("Steam engine runner declaration (ADR 0083)", () => {
 
   test("pins Valve's engine package by name, sha2vz and size, with no unpack program", () => {
     const engine = artifacts["engine-package"]
-    expect(engine.id).toBe("@korri:steam/engine-package")
+    expect("id" in engine).toBe(false)
     expect("unpack" in engine).toBe(false)
     const build = engine.platforms["aarch64-linux"]
     expect(build.version).toBe("1792618285")
@@ -182,7 +188,7 @@ describe("Steam engine runner declaration (ADR 0083)", () => {
     // korri#589: bins_misc_linuxarm64 of steam_client_steamdeck_stable_linuxarm64
     // 1792618285 carries legacycompat/ (steamclient.dll, steamclient64.dll, Steam.dll).
     const legacycompat = artifacts.legacycompat
-    expect(legacycompat.id).toBe("@korri:steam/legacycompat")
+    expect("id" in legacycompat).toBe(false)
     expect(legacycompat.unpack).toBe("steam-legacycompat-unpack")
     expect(Object.keys(legacycompat.platforms)).toEqual(["aarch64-linux", "x86_64-linux"])
     // Valve serves the same file under the x86_64 manifest's name.
@@ -203,10 +209,10 @@ describe("Steam engine runner declaration (ADR 0083)", () => {
     }])
   })
 
-  test("names only its own id and its required plugins' ids, so a test build rewrites one string", () => {
+  test("names no id of its own, only its required plugins' ids (Korri ADR 0045)", () => {
     const declared = JSON.stringify({ ...plugin, handlers: undefined })
     const ids = declared.match(/@[A-Za-z0-9_-]+:[A-Za-z0-9_-]+/g) ?? []
-    expect(new Set(ids)).toEqual(new Set(["@korri:steam", "@korri:fex", "@korri:proton"]))
+    expect(new Set(ids)).toEqual(new Set(["@korri:fex", "@korri:proton"]))
   })
 
   test("hands the session the person's engine folder, Proton, FEX and legacycompat", () => {

@@ -13,7 +13,7 @@ Download action) has korrid download, verify and keep the file in its cache.
 | Export | Meaning |
 |---|---|
 | `artifacts.<key>` | One file `{ url, sha256, bytes }`, no `unpack`. The ready directory `<storage-root>/cache/retrobrews/<key>/<version>/` then holds the verified file named by the URL's last segment. |
-| `games.<key>.releases.<release>` | `system`, `hashes` (the content hash discovery computes: SHA-256 after the system's header rule strips its bytes), `artifacts: [id]`, `file: { artifact: id, path: <file name> }`. |
+| `games.<key>.releases.<release>` | `system`, `hashes` (the content hash discovery computes: SHA-256 after the system's header rule strips its bytes), `artifacts: [key]`, `file: { artifact: key, path: <file name> }`, naming this plugin's own artifact by its key (Korri ADR 0045; korrid derives the id). |
 
 `plugin.nix` declares nothing. `hosts` is for provider plugins that make
 request turns; artifact downloads follow ADR 0012's own policy.

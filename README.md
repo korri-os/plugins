@@ -215,7 +215,11 @@ the converted closure and includes its signatures in each archive. The raw Nix
 cache still exports the original paths unchanged for current devices and rollback.
 A manifest claim or a signature's key name does not grant trust: the device
 checks the full publisher key and still requires approval of the exact build.
-Runner and system IDs are derived by Core; do not author their `id` fields.
+A plugin names its own records by key and Core derives their IDs (Core ADR
+0045): do not author `id` on runners, systems, artifacts, modifiers, families,
+transports or controls; name a discovery entry by `key`; name a control's
+owner by its runner's key. A family's ID is its plugin's ID. References to
+records keep full IDs, such as a runner's `artifacts` and `family`.
 
 ## Tailscale installation and login
 

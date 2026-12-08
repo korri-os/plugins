@@ -24,7 +24,6 @@ const safeRelativePath = (path: string) =>
 const systemExtensions: Record<string, string[]> = { gba: ["gba", "agb"], nes: ["nes"] }
 const headerRules: Record<string, { size: number; hex: string }> = { nes: { size: 16, hex: "4e45531a" } }
 
-const pluginId = "@korri:retrobrews"
 const { artifacts, games } = plugin
 
 describe("RetroBrews declaration", () => {
@@ -36,7 +35,6 @@ describe("RetroBrews declaration", () => {
   test("declares Ambushed (nes) and Anguna (gba) exactly, in legacy order", () => {
     expect(Object.keys(games)).toEqual(["ambushed", "anguna"])
     expect(artifacts.anguna).toStrictEqual({
-      id: "@korri:retrobrews/anguna",
       version: "cd3b969d5ed6",
       title: "Anguna",
       files: [
@@ -53,8 +51,8 @@ describe("RetroBrews declaration", () => {
         cd3b969d5ed6: {
           system: "gba",
           hashes: ["sha256:cd3b969d5ed6b38b2039c11b894d6db2fc3fad209a7fd046bee241cc66069851"],
-          artifacts: ["@korri:retrobrews/anguna"],
-          file: { artifact: "@korri:retrobrews/anguna", path: "anguna.gba" },
+          artifacts: ["anguna"],
+          file: { artifact: "anguna", path: "anguna.gba" },
         },
       },
     })
@@ -72,8 +70,8 @@ describe("RetroBrews declaration", () => {
         b9c6afa60056: {
           system: "nes",
           hashes: ["sha256:b9c6afa600568aa0144aed787acf778d6237187f89776b7d3548889700cd589a"],
-          artifacts: ["@korri:retrobrews/ambushed"],
-          file: { artifact: "@korri:retrobrews/ambushed", path: "ambushed.nes" },
+          artifacts: ["ambushed"],
+          file: { artifact: "ambushed", path: "ambushed.nes" },
         },
       },
     })
@@ -83,7 +81,8 @@ describe("RetroBrews declaration", () => {
   test("every artifact passes korrid's artifact admission", () => {
     for (const [key, artifact] of Object.entries(artifacts)) {
       expect(key).toMatch(segment)
-      expect(artifact.id).toBe(`${pluginId}/${key}`)
+      // korrid derives the id `<pluginId>/<key>` (Korri ADR 0045); none is authored.
+      expect("id" in artifact).toBe(false)
       expect(artifact.version).toMatch(/^[^./][^/\u0000-\u001f]*$/)
       expect(artifact.files.length).toBeGreaterThan(0)
       for (const file of artifact.files) {
@@ -102,7 +101,8 @@ describe("RetroBrews declaration", () => {
         expect(releaseKey).toMatch(segment)
         expect(release.artifacts).toContain(release.file.artifact)
         expect(safeRelativePath(release.file.path)).toBe(true)
-        const artifact = Object.values(artifacts).find(a => a.id === release.file.artifact)!
+        // Korri ADR 0045: a release names its own artifact by bare key.
+        const artifact = artifacts[release.file.artifact as keyof typeof artifacts]!
         expect(artifact).toBeDefined()
         // No unpack: the ready directory holds the file named by the URL's
         // percent-decoded last segment, and that file is the content file.

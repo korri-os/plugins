@@ -273,6 +273,6 @@ test("an unknown modifier id is refused", () => {
 
 test("the plugin declares one modifier and only the compose handler", () => {
   assert.equal(plugin.name, "unreal")
-  assert.deepEqual(plugin.modifiers, { unreal: { id: "@korri:unreal/unreal" } })
+  assert.deepEqual(plugin.modifiers, { unreal: {} })
   assert.deepEqual(Object.keys(plugin.handlers), ["launch.compose"])
 })

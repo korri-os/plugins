@@ -66,5 +66,5 @@ assert.ok(
   !plugin.handlers["settings.describe"]({ id: "@korri:fake08/fake08" }).schema.properties
     .kiosk_mode_enable,
 )
-assert.equal(plugin.controls.quit.owner.id, "@korri:fake08/fake08")
+assert.equal(plugin.controls.quit.owner.id, "fake08")
 console.log("FAKE-08 generated output, content, runtime files and protected helper passed")

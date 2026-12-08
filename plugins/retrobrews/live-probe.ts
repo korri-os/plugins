@@ -37,7 +37,8 @@ const check = (ok: boolean, message: string) => {
 const recorded = new Set<string>()
 for (const [key, game] of Object.entries(games)) {
   for (const release of Object.values(game.releases)) {
-    const artifact = Object.values(artifacts).find(a => a.id === release.file.artifact)!
+    const id = release.file.artifact
+    const artifact = artifacts[id as keyof typeof artifacts]!
     for (const pin of artifact.files) {
       const response = await fetch(pin.url, { redirect: "manual" })
       const bytes = Buffer.from(await response.arrayBuffer())
@@ -46,12 +47,12 @@ for (const [key, game] of Object.entries(games)) {
       const skip = rule && bytes.subarray(0, rule.hex.length / 2).toString("hex") === rule.hex ? rule.size : 0
       const content = sha256Of(bytes.subarray(skip))
       log(`GET ${pin.url} -> ${response.status} ${bytes.length} bytes; file ${sha256}; content (after ${skip} header bytes) ${content}`)
-      check(response.status === 200, `${artifact.id}: answers 200 without a redirect`)
-      check(bytes.length === pin.bytes && sha256 === pin.sha256, `${artifact.id}: size and file SHA-256 match the artifact pin`)
+      check(response.status === 200, `${id}: answers 200 without a redirect`)
+      check(bytes.length === pin.bytes && sha256 === pin.sha256, `${id}: size and file SHA-256 match the artifact pin`)
       check(release.hashes.includes(content), `${key}: content SHA-256 matches the release hash`)
       const evidence = HEADER_EVIDENCE[release.system]
       const found = bytes.subarray(evidence.offset, evidence.offset + evidence.hex.length / 2).toString("hex")
-      check(found === evidence.hex, `${artifact.id}: carries the ${release.system} header evidence (${found})`)
+      check(found === evidence.hex, `${id}: carries the ${release.system} header evidence (${found})`)
     }
 
     const repository = artifact.files[0].url.split("/")[4]
