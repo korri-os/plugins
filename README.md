@@ -184,7 +184,8 @@ is bundled for proprietary content.
 
 ## Gamescope
 
-`@korri:gamescope` contributes the `@korri:gamescope/gamescope` launch modifier.
+`@korri:gamescope` contributes its `default` launch modifier,
+`@korri:gamescope/default`; Korri's config names it `@korri:gamescope`.
 It composes an existing runner plan for nested Wayland. Typed settings, keyed
 by Gamescope's own long option names, cover scaling, frame pacing, HDR, input
 and cursor options; `--force-composition` is on unless a layer sets it to
