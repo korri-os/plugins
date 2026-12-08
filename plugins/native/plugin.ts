@@ -3,8 +3,9 @@
 // through this plugin's runner, `@korri:native/program`. The runner has no
 // program of its own: korrid passes the release's program as
 // `input.program`, after it checks that the program exists and is
-// executable, and the release's own save locations as `input.saveLocations`.
-// korrid checks every path this plan returns, as for any plugin.
+// executable, the release's `paths` save locations as `input.saveLocations`,
+// and its cache, log and working folders as `input.paths`. korrid resolves
+// every path and checks every path this plan returns, as for any plugin.
 import type {
   PluginLaunchInput,
   PluginLaunchOutput,
@@ -25,33 +26,35 @@ export const description =
 export const runners = { program: {} }
 
 function prepareLaunch(input: PluginLaunchInput): LaunchOutput {
-  const { program, contentPath, saveRoot, accountRoot } = input
+  const { program, contentPath, saveRoot, paths } = input
   if (contentPath === undefined || input.ref !== undefined || input.corePath !== undefined) {
     throw new Error("a release program needs the release's game file")
   }
-  // The release's saves, under saveRoot. Without them the program gets one
-  // location, `save`, and keeps its data and settings there.
+  if (paths === undefined) {
+    throw new Error("a release program needs korrid's paths for it")
+  }
+  // The release's save locations, under saveRoot. Without them the program
+  // gets one location, `save`, and keeps its data and settings there.
   const declared = (input.saveLocations ?? []) as Save[]
   const data = declared.length > 0 ? saveRoot : `${saveRoot}/save`
   const saveLocations: Save[] =
     declared.length > 0 ? declared : [{ key: "save", kind: "save", path: data }]
-  // Writable and outside every save location; the shared cache root is
-  // read-only to games (as cemu and eden).
-  const cache = `${accountRoot}/.cache`
   return {
     command: program,
     args: [contentPath],
     env: {
       XDG_DATA_HOME: data,
       XDG_CONFIG_HOME: data,
-      XDG_CACHE_HOME: cache,
+      // The game's own cache folder: writable, never synced.
+      XDG_CACHE_HOME: paths.cache,
       // SDL draws on Korri's X11 display (Gamescope's on the Thor).
       SDL_VIDEODRIVER: "x11",
       SDL_VIDEO_DRIVER: "x11",
     },
-    // The program's folder, as Steam and Lutris start a game.
-    cwd: program.slice(0, program.lastIndexOf("/")) || "/",
-    directories: [...saveLocations.map(location => location.path), cache],
+    // The program's folder unless the release's `paths.cwd` names another,
+    // as Steam and Lutris start a game.
+    cwd: paths.cwd,
+    directories: [...saveLocations.map(location => location.path), paths.cache, ...paths.logs],
     saveLocations,
   }
 }
