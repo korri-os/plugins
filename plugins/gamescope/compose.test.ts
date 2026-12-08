@@ -30,7 +30,7 @@ function nestedFixture(values: PluginComposeInput["settings"]): PluginComposeInp
 }
 function request(changes: Partial<PluginComposeInput> = {}): PluginComposeInput {
   return {
-    modifierId: "@korri:gamescope/gamescope",
+    modifierId: "@korri:gamescope/default",
     runnerId: "@korri:solarus/solarus",
     plan: { command: "/game/engine", args: ["/games/My quest.solarus", "--debug"] },
     config: {},
@@ -71,7 +71,7 @@ function refused(input: PluginComposeInput, code: string, reason: RegExp) {
 
 test("declares exactly one launch modifier and compose operation", () => {
   assert.equal(name, "gamescope")
-  assert.deepEqual(modifiers, { gamescope: { displayChange: "display-change" } })
+  assert.deepEqual(modifiers, { default: { displayChange: "display-change" } })
   assert.deepEqual(Object.keys(handlers), [
     "launch.compose",
     "settings.describe",
@@ -714,7 +714,7 @@ test("string settings accept exactly Gamescope's syntax", () => {
 })
 
 test("describes all 38 nested leaves with metadata, native limits and the pacing default", () => {
-  const { schema, revision } = handlers["settings.describe"]({ id: "@korri:gamescope/gamescope" })
+  const { schema, revision } = handlers["settings.describe"]({ id: "@korri:gamescope/default" })
   assert.equal(revision, "3.16.31-plugin")
   const leaves: string[] = []
   function walk(node: typeof schema, path: string[] = []) {

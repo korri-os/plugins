@@ -1,6 +1,7 @@
 # Gamescope launch modifier
 
-`@korri:gamescope` contributes only `@korri:gamescope/gamescope` and the
+`@korri:gamescope` contributes only its `default` modifier,
+`@korri:gamescope/default`, which Korri's config names `@korri:gamescope`, and the
 `launch.compose`, `settings.describe`, and `settings.validate` handlers.
 It changes an existing runner plan. It declares no
 runner, system, service, or runtime effects. The first hardware acceptance

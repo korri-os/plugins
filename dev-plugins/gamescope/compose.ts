@@ -254,7 +254,7 @@ function appendWords(text: string): string[] {
 }
 
 export function composeLaunch(input: PluginComposeInput): PluginLaunchOutput {
-  if (input.modifierId !== "@korri:gamescope/gamescope") {
+  if (input.modifierId !== "@korri:gamescope/default") {
     throw new ComposeError("gamescope-modifier", "Unknown Gamescope modifier contribution")
   }
   const command = input.files?.gamescope

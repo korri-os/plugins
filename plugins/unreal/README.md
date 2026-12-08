@@ -1,6 +1,7 @@
 # Unreal Engine settings adapter
 
-`@korri:unreal` contributes the launch modifier `@korri:unreal/unreal` and
+`@korri:unreal` contributes the launch modifier `@korri:unreal/default`
+(config names it `@korri:unreal`) and
 only the `launch.compose` handler. It is a Core ADR 0102 engine adapter: it
 writes Korri's shared settings into an Unreal game's own
 `GameUserSettings.ini`, for any runner. It declares no runner, files,
@@ -11,7 +12,7 @@ services, hosts or settings of its own.
 The adapter applies to every game it detects as Unreal while its modifier
 record is enabled, as Gamescope's is (Core ADR 0008, ADR 0102). A person
 turns it off for a game, a system or the device with `enabled: false` in the
-existing `@korri:unreal/unreal` modifier record at that place.
+existing `@korri:unreal` modifier record at that place.
 
 Core enables a modifier only through such a record. A device image seeds
 `enabled: true` for Gamescope (`services.korridLinuxDevice.initialModifiers`

@@ -6,7 +6,7 @@ export const description =
   "Writes Korri's vsync, render scale and anisotropic filtering into an Unreal game's GameUserSettings.ini."
 
 export const modifiers = {
-  unreal: {},
+  default: {},
 }
 
 export const handlers = {

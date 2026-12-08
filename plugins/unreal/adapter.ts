@@ -9,7 +9,7 @@ import type {
 } from "../../contracts/generated/korrid"
 
 // The modifier id in plugin.ts's `modifiers`.
-const modifierId = "@korri:unreal/unreal"
+const modifierId = "@korri:unreal/default"
 
 class ComposeError extends Error {
   readonly retryable = false

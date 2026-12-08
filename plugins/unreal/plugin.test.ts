@@ -67,7 +67,7 @@ function hotWheels(ini: PluginIniStructure = hotWheelsIni): PluginGameFacts {
 const plan = { command: "/korrid", args: ["bubblewrap-enter", "--", "/steam/run"] }
 function request(changes: Partial<PluginComposeInput> = {}): PluginComposeInput {
   return {
-    modifierId: "@korri:unreal/unreal",
+    modifierId: "@korri:unreal/default",
     runnerId: "@korri:steam/engine",
     plan,
     settings: {},
@@ -273,6 +273,6 @@ test("an unknown modifier id is refused", () => {
 
 test("the plugin declares one modifier and only the compose handler", () => {
   assert.equal(plugin.name, "unreal")
-  assert.deepEqual(plugin.modifiers, { unreal: {} })
+  assert.deepEqual(plugin.modifiers, { default: {} })
   assert.deepEqual(Object.keys(plugin.handlers), ["launch.compose"])
 })

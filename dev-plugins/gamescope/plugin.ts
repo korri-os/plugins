@@ -29,7 +29,7 @@ export const programs = {
 }
 
 export const modifiers = {
-  gamescope: { displayChange: "display-change" },
+  default: { displayChange: "display-change" },
 }
 export const handlers = {
   "launch.compose": composeLaunch,
