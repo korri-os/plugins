@@ -175,6 +175,16 @@ flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
       };
       plugin = ../plugins/unreal/plugin.nix;
     };
+    # Core ADR 0015: the modifier whose `enabled` switches korrid's bubblewrap.
+    # Source only; korrid performs the wrap.
+    sandboxPlugin = mkPlugin {
+      publisher.namespace = "@korri";
+      source = pkgs.lib.fileset.toSource {
+        root = ../plugins/sandbox;
+        fileset = ../plugins/sandbox/plugin.ts;
+      };
+      plugin = ../plugins/sandbox/plugin.nix;
+    };
     acquisitionCheck =
       name: package: hosts:
       import ./acquisition-plugin-check.nix {
@@ -413,6 +423,7 @@ flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
       korri-plugin-retrobrews = retrobrewsPlugin;
       korri-plugin-steamgriddb = steamgriddbPlugin;
       korri-plugin-unreal = unrealPlugin;
+      korri-plugin-sandbox = sandboxPlugin;
       korri-plugin-starter-pack = starterPack;
       starter-pack-cartridges = starterPackDefinition.packages.cartridges;
       korri-cemu-bench = cemuBench;
@@ -652,6 +663,12 @@ flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
         korri-unreal-plugin = import ./unreal-check.nix {
           inherit pkgs;
           package = unrealPlugin;
+          contract = pluginContract;
+          hostPackage = korri.packages.${system}.korri-plugin-host;
+        };
+        korri-sandbox-plugin = import ./sandbox-check.nix {
+          inherit pkgs;
+          package = sandboxPlugin;
           contract = pluginContract;
           hostPackage = korri.packages.${system}.korri-plugin-host;
         };

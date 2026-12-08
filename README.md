@@ -35,6 +35,7 @@ does not update device images or grant permission approval. See
 | `korri-plugin-gamescope` | `@korri:gamescope` | `plugins/gamescope/` |
 | `gamescope` | Standalone Gamescope 3.16.31 with nested Wayland touch | `plugins/gamescope/` |
 | `korri-plugin-unreal` | `@korri:unreal` (Unreal engine adapter, a launch modifier; source only) | `plugins/unreal/` |
+| `korri-plugin-sandbox` | `@korri:sandbox` (the bubblewrap switch, a launch modifier; source only) | `plugins/sandbox/` |
 | `korri-plugin-starter-pack` | `@korri:starter-pack` | `plugins/starter-pack/` |
 | `korri-plugin-pico8` | `@korri:pico8` (PICO-8 BBS search provider; declared host `www.lexaloffle.com`) | `plugins/pico8/` |
 | `korri-plugin-itchio` | `@korri:itchio` (supported-creator free raw Bitsy attachments; finite exact hosts) | `plugins/itchio/` |
