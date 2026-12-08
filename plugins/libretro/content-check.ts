@@ -17,7 +17,11 @@ for (const [core, systemIds] of Object.entries(expected)) {
   const plugin = await import(resolve(directory, `${core}.ts`))
   assert.ok(!("discovery" in plugin), `${core}: removed discovery export`)
   assert.ok(!("sessionControls" in plugin), `${core}: removed sessionControls export`)
-  assert.equal(plugin.controls.quit.owner.id, `@korri:${core}/${core}`)
+  // Korri ADR 0045: controls are named by key and owned by the core's own
+  // runner, named by key; korrid derives `@korri:<core>/open-menu`.
+  assert.equal(plugin.controls.quit.owner.id, core)
+  assert.deepEqual(Object.keys(plugin.controls), ["open-menu", "quit"], core)
+  assert.ok(!Object.hasOwn(plugin.controls.quit, "id"), `${core}: control ID is derived`)
   assert.deepEqual(Object.keys(plugin.systems).sort(), [...systemIds].sort(), core)
   assert.deepEqual(plugin.runners[core].systems, [...systemIds].sort(), core)
   assert.ok(!Object.hasOwn(plugin.runners[core], "id"), `${core}: runner ID is derived`)

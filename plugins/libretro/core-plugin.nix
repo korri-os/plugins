@@ -16,8 +16,6 @@ let
     { inherit pkgs; } // lib.optionalAttrs (spec ? frontend) { base = spec.frontend; }
   );
 
-  pluginId = "@korri:${name}";
-  runnerId = "${pluginId}/${name}";
   # Sort system ids so the rendered file is stable across evaluations.
   systemIds = lib.sort builtins.lessThan spec.systems;
   systems = import ./systems.nix;
@@ -66,10 +64,9 @@ let
     }
     export const handlers = createHandlers(runners)
     export const controls = {
-      openMenu: {
+      "open-menu": {
         order: 0,
-        id: ${json "${pluginId}/open-menu"},
-        owner: { kind: "runner", id: ${json runnerId} },
+        owner: { kind: "runner", id: ${json name} },
         label: "Open RetroArch menu",
         interaction: { kind: "command" },
         effect: "@korri:retroarch/open-menu",
@@ -77,8 +74,7 @@ let
       },
       quit: {
         order: 1,
-        id: ${json "${pluginId}/quit"},
-        owner: { kind: "runner", id: ${json runnerId} },
+        owner: { kind: "runner", id: ${json name} },
         label: "Quit game",
         interaction: { kind: "command" },
         effect: "@korri:retroarch/quit",

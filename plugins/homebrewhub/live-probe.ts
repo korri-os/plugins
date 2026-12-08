@@ -30,18 +30,19 @@ const check = (ok: boolean, message: string) => {
 }
 
 for (const [key, game] of Object.entries(games)) for (const release of Object.values(game.releases)) {
-  const artifact = Object.values(artifacts).find(a => a.id === release.file.artifact)!
+  const id = release.file.artifact
+  const artifact = artifacts[id as keyof typeof artifacts]!
   for (const pin of artifact.files) {
     const response = await fetch(pin.url, { redirect: "manual" })
     const bytes = Buffer.from(await response.arrayBuffer())
     const sha256 = sha256Of(bytes)
     const content = sha256Of(bytes.subarray(HEADER_BYTES))
     log(`GET ${pin.url} -> ${response.status} ${bytes.length} bytes; file ${sha256}; content (after ${HEADER_BYTES} header bytes) ${content}`)
-    check(response.status === 200, `${artifact.id}: answers 200 without a redirect`)
-    check(bytes.length === pin.bytes && sha256 === pin.sha256, `${artifact.id}: size and file SHA-256 match the artifact pin`)
+    check(response.status === 200, `${id}: answers 200 without a redirect`)
+    check(bytes.length === pin.bytes && sha256 === pin.sha256, `${id}: size and file SHA-256 match the artifact pin`)
     check(release.hashes.includes(content), `${key}: content SHA-256 matches the release hash`)
     const logo = bytes.subarray(GB_LOGO.offset, GB_LOGO.offset + 16).toString("hex")
-    check(logo === GB_LOGO.hex, `${artifact.id}: carries the Game Boy header logo (${logo})`)
+    check(logo === GB_LOGO.hex, `${id}: carries the Game Boy header logo (${logo})`)
   }
 }
 

@@ -34,7 +34,7 @@ let
       cp ${declarationSource} source/plugin.ts
       ${evaluator}/bin/korri-publish declaration @korri "$PWD/source" plugin.ts > declaration.json
       jq -er --arg system ${system} '
-        select(.name == "proton" and .artifacts.cachyos.id == "@korri:proton/cachyos") |
+        select(.name == "proton" and (.artifacts.cachyos | has("id") | not)) |
         .artifacts.cachyos.platforms[$system].version |
         select(type == "string" and test("^[A-Za-z0-9][A-Za-z0-9._+-]*$")) |
         "proton-cachyos-" + .
