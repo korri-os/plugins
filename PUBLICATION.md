@@ -462,7 +462,8 @@ and the upstream filter remain unchanged. Build jobs lose Core-only reuse.
 Missing outputs still require builds on CI. Cache outages can stop downloads.
 
 Each build job runs `korri-plugin-churn-check` for its architecture. The check
-evaluates the real Mini V2 selection from Core, rather than maintaining another
+evaluates the real Thor selection from Core (the Mini V2 until Core retired it,
+#642), rather than maintaining another
 package list. It proves an unrelated documentation change preserves the selected
 package paths and the libretro typecheck, plugin-host, and settings check paths.
 Contract, helper, settings-producer, and RetroArch source changes must invalidate

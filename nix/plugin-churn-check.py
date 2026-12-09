@@ -102,7 +102,7 @@ def evaluate(publisher, korri, system, selection):
         command + [f'path:{publisher}#packages.{system}', '--apply', f'''p:
           let names = (import {json.dumps(str(selection))} {{
             plugins = builtins.mapAttrs (name: _: name) p;
-          }}).rpminiv2;
+          }}).thor;
           in builtins.listToAttrs (map (name: {{
             inherit name; value = ({identity}) p.${{name}};
           }}) names)'''],
@@ -174,7 +174,7 @@ def host_free(publisher, korri, system, baseline):
 
 def changed(before, after, field=None):
     if before.keys() != after.keys():
-        raise AssertionError('The Mini V2 selection changed during the regression check')
+        raise AssertionError('The Thor selection changed during the regression check')
     return {name for name in before if
             (before[name][field] != after[name][field] if field else before[name] != after[name])}
 
@@ -262,7 +262,8 @@ def main():
             runtime_wrappers = with_dependents(runtime_plugins, baseline)
             # Gamescope (through GTK) and Solarus (through SDL) reach the same
             # OpenSSH-backed fetch graph. Core 1c758a01b and f1de4b8fe added
-            # them to the Mini V2 selection this check evaluates.
+            # them to the device selection this check evaluates (the Thor's
+            # since Core retired the Mini V2 on 2026-12-06, #642).
             # Steam's FHS rootfs (plugins/steam/packages/steam-korri/fhs.nix)
             # reaches it through zenity (GTK4) and sdl2-compat. Core 9ff6e1644
             # added Steam to that selection. Only steam-session's drv changes;
