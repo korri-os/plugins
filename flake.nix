@@ -21,8 +21,8 @@
       url = "path:./plugins/steam/engine-host/map";
       flake = false;
     };
-    # Korri's player treaty (contracts/player, ADR 0112) at the landed
-    # listening commit. The next Core (`korri`) bump past it deletes this
+    # Korri's player treaty with per-load headers (contracts/player, ADR 0114).
+    # Use the owner's reviewed slice-2 treaty pin. The next Core (`korri`) bump past it deletes this
     # input and its three uses below; nix/default.nix then takes the treaty
     # from `korri` (services/korri-player/README.md, "Korri's treaty").
     korri-listening = {

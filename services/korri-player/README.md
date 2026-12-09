@@ -28,6 +28,18 @@ korri-player <socket>
 - It exits when korrid closes the connection, after `quit`, or when its
   PipeWire stream fails. korrid starts it again, paused.
 
+`load_current` and `load_next` may include a `headers` map (ADR 0114).
+Only the source created for that item URI receives those fields, including
+on range reads. The separate next-item probe uses the same policy. A
+protected HTTP source must be souphttpsrc; it refuses redirects. A load
+without headers does not inherit another item's policy. After a failed
+preroll the player tears down the failed source before accepting another
+URI, without destroying its PipeWire output.
+
+GStreamer debug and graph dumps are disabled because they can print headers.
+Fetch errors report the item and kind, not the server's text. No command
+or header is written to disk.
+
 What each event means here:
 
 | Event | When |
@@ -96,14 +108,24 @@ and `bench/sync.sh` from a Korri checkout.
 
 ## Korri's treaty
 
-The flake input `korri-listening` is Korri at the landed listening commit
-(`github:korri-os/korri/0eee9aa4e…`), the first that holds `contracts/player`.
-The reviewed Core input `korri` stays where it is. The next Core bump past that
-commit deletes `korri-listening` (its block in `flake.nix`, its three uses
-there) and runs `nix flake lock`; `nix/default.nix` declares
-`korri-listening ? korri`, so nothing else changes.
+The `korri-listening` input pins `github:korri-os/korri/87b4d7c88…` (the
+slice 2 treaty branch). Move the pin to the landed commit when integrating.
+The main Core input stays unchanged. Once that input includes ADR 0114,
+remove `korri-listening`; `nix/default.nix` defaults it to `korri`.
 
-Nothing else changes: `package.nix`, `plugins/player/plugin.ts` and the
-crate are the same. Set `KORRI_PLAYER_TRACE=1` to log what
-reaches the appsink. The bench needs aka's Dummy sink (`auto_null`), which it
-records to measure seams.
+## Per-item header bench (aka)
+
+Run `bench/headers.py` with Python inside `bench/flake.nix`'s shell, `PLAYER`
+set to the package binary, and `MEDIA` pointing to `gen_media.py`'s data.
+It needs aka's PipeWire Dummy sink. Two local HTTP origins count requests;
+random, per-run values protect two different tracks. No account token is
+needed. The bench checks current, next probe, next GET, a seek's byte
+range, two redirect refusals, a headerless item at another host, and the
+player journal and socket events. It records the Dummy sink while an
+unauthorized next fails, then checks the current track's head and tail.
+
+On aka the current track played all 150001 samples after the failed next.
+The live test used a private socket: pyxis refused a load without headers;
+with the bearer the first track started and the next switched and advanced.
+A headerless episode from the real ossicle also played after a protected
+pyxis load. This is player evidence, not a handheld deployment.

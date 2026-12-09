@@ -15,21 +15,26 @@ impl Item {
     pub fn valid(&self) -> bool {
         self.headers.is_empty()
             || ((self.url.starts_with("https://") || self.url.starts_with("http://"))
+                && gst::Element::make_from_uri(gst::URIType::Src, &self.url, None)
+                    .is_ok_and(|source| self.matches(&source))
                 && self.headers.iter().all(|(k, v)| {
                     !k.is_empty()
-                        && k.bytes().all(|c| c.is_ascii_alphanumeric() || b"!#$%&'*+-.^_`|~".contains(&c))
+                        && k.bytes()
+                            .all(|c| c.is_ascii_alphanumeric() || b"!#$%&'*+-.^_`|~".contains(&c))
                         && v.bytes().all(|c| c == b'\t' || (c >= 0x20 && c != 0x7f))
                 }))
+    }
+
+    fn matches(&self, source: &gst::Element) -> bool {
+        source.factory().is_some_and(|f| f.name() == "souphttpsrc")
+            && source.property::<Option<String>>("location").as_ref() == Some(&self.url)
     }
 
     // source-setup runs before this source starts. souphttpsrc uses the same
     // extra-headers for retries and Range requests. Never decorate a source
     // created for an embedded URL, or an alternate HTTP implementation.
     pub fn configure(&self, source: &gst::Element) {
-        if self.headers.is_empty()
-            || !source.factory().is_some_and(|f| f.name() == "souphttpsrc")
-            || source.property::<Option<String>>("location").as_ref() != Some(&self.url)
-        {
+        if self.headers.is_empty() || !self.matches(source) {
             return;
         }
         let mut fields = gst::Structure::new_empty("headers");

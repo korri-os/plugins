@@ -171,8 +171,22 @@ impl Engine {
 
     fn command(&mut self, command: Command) {
         match command {
-            Command::LoadCurrent { id, url, headers } => self.load(true, Item { id, url, headers: headers.unwrap_or_default() }),
-            Command::LoadNext { id, url, headers } => self.load(false, Item { id, url, headers: headers.unwrap_or_default() }),
+            Command::LoadCurrent { id, url, headers } => self.load(
+                true,
+                Item {
+                    id,
+                    url,
+                    headers: headers.unwrap_or_default(),
+                },
+            ),
+            Command::LoadNext { id, url, headers } => self.load(
+                false,
+                Item {
+                    id,
+                    url,
+                    headers: headers.unwrap_or_default(),
+                },
+            ),
             Command::Play => {
                 self.want_playing = true;
                 self.output.set_active(true);
@@ -188,7 +202,11 @@ impl Engine {
 
     fn load(&mut self, current: bool, item: Item) {
         if !item.valid() {
-            self.emit(Event::Error { id: Some(item.id), kind: "protocol".into(), message: "invalid HTTP load".into() });
+            self.emit(Event::Error {
+                id: Some(item.id),
+                kind: "protocol".into(),
+                message: "invalid HTTP load".into(),
+            });
         } else if current {
             self.load_current(item);
         } else {
@@ -199,7 +217,7 @@ impl Engine {
     fn load_current(&mut self, item: Item) {
         self.output.set_active(false);
         self.want_playing = false;
-        let _ = self.playbin.set_state(gst::State::Ready);
+        let _ = self.playbin.set_state(gst::State::Null);
         *self.handoff.lock().unwrap() = Handoff::default();
         self.token += 1;
         self.probing = None;
@@ -405,7 +423,7 @@ impl Engine {
             // A next item that passed its probe and failed in playbin still
             // takes the pipeline down. The current item plays out what the
             // ring holds, then ends.
-            let _ = self.playbin.set_state(gst::State::Ready);
+            let _ = self.playbin.set_state(gst::State::Null);
             let mut ring = self.output.ring.lock().unwrap();
             ring.take_back();
             ring.mark_eos();
@@ -425,7 +443,7 @@ impl Engine {
         self.failed = true;
         self.want_playing = false;
         self.output.set_active(false);
-        let _ = self.playbin.set_state(gst::State::Ready);
+        let _ = self.playbin.set_state(gst::State::Null);
         let mut ring = self.output.ring.lock().unwrap();
         let pos = ring.position();
         ring.flush(pos);

@@ -3,11 +3,11 @@
 # to aka, for bench/run.sh. Runs on the workstation.
 #
 # Usage: bench/sync.sh [KORRI_CHECKOUT]   (default ~/code/sandbox/korri; the
-#        treaty is read from its `listening-slice-1` branch, KORRI_REF to change)
+#        treaty is read at the flake.lock korri-listening rev, KORRI_REF to change)
 set -euo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
 korri=${1:-$HOME/code/sandbox/korri}
-ref=${KORRI_REF:-listening-slice-1}
+ref=${KORRI_REF:-$(jq -er '.nodes["korri-listening"].locked.rev' "$here/../../flake.lock")}
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 git -C "$korri" archive "$ref" contracts/player | tar -x -C "$stage"
