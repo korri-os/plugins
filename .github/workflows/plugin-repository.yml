@@ -52,7 +52,10 @@ jobs:
     # A Core pin that no binary cache holds yet builds korrid and the plugin
     # host from source in the validation step (73 min on 2026-10-26, run
     # 40261317841), leaving too little of 90 min to build and sign a batch.
-    timeout-minutes: 150
+    # A 112-output batch (every libretro core) needed 62 min of gates, 10 min
+    # of builds and 69 to 77 min of signing and preparation; x86 hit the old
+    # 150 min limit in preparation (run 48205610333, 2026-12-09).
+    timeout-minutes: 240
     environment: plugin-release
     permissions:
       contents: read
