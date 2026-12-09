@@ -1,0 +1,19 @@
+[package]
+name = "korri-player"
+version = "0.1.0"
+edition = "2021"
+description = "Plays what korrid hands it through its own PipeWire stream (Korri ADR 0112)."
+publish = false
+
+[dependencies]
+gstreamer = "0.24"
+gstreamer-app = { version = "0.24", features = ["v1_20"] }
+gstreamer-pbutils = "0.24"
+pipewire = { version = "0.10", features = ["v0_3_49"] }
+# Korri's contracts/player (ADR 0112). `treaty/` is a copy of that crate,
+# placed by package.nix from the `korri-listening` input, or by
+# bench/sync.sh for a build outside Nix; it is not committed.
+korri-player-treaty = { path = "treaty" }
+
+[profile.release]
+lto = "thin"
