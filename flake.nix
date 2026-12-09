@@ -21,9 +21,10 @@
       url = "path:./plugins/steam/engine-host/map";
       flake = false;
     };
-    # Korri's player treaty (contracts/player, ADR 0112), which korri-player
-    # implements. DEV: the Korri branch is not on GitHub yet; switch to
-    # github:korri-os/korri/<rev> once it is.
+    # DEV, unreviewed: Korri's player treaty (contracts/player, ADR 0112)
+    # from the unlanded listening branch. When Korri lands it, delete this
+    # input and its three uses below (services/korri-player/README.md,
+    # "When Korri lands"); nix/default.nix then takes the treaty from `korri`.
     korri-listening = {
       url = "git+file:///home/simonwjackson/code/sandbox/korri?ref=listening-slice-1";
       flake = false;

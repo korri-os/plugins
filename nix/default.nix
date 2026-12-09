@@ -5,7 +5,9 @@
   nixpkgs-eden,
   flake-utils,
   steam-engine-map,
-  korri-listening,
+  # The Korri tree korri-player's treaty comes from. It is the Core input
+  # unless the flake passes another (DEV: the unlanded listening branch).
+  korri-listening ? korri,
   gitConfigFile ? null,
 }:
 flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
