@@ -1,4 +1,4 @@
-//! A next item is probed before playbin3 gets it. playbin3 plays the next
+//! A next item is probed before playbin gets it. playbin plays the next
 //! item in the same pipeline as the current one, so a next item that fails
 //! (a 404, a text file, a host that does not answer) would stop the current
 //! one too. The probe opens the item in a pipeline of its own.

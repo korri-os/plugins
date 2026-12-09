@@ -27,7 +27,7 @@ impl Output {
 }
 
 /// Starts the PipeWire thread and the appsink reader. Returns the bin that
-/// playbin3 takes as its audio sink, and the output. What the stream hears
+/// playbin takes as its audio sink, and the output. What the stream hears
 /// goes to `heard`.
 pub fn start(heard: mpsc::Sender<Heard>) -> Result<(gst::Element, Output), String> {
     let ring = Arc::new(Mutex::new(Ring::default()));
@@ -69,6 +69,7 @@ pub fn start(heard: mpsc::Sender<Heard>) -> Result<(gst::Element, Output), Strin
 }
 
 fn appsink_thread(sink: &gst_app::AppSink, ring: &Mutex<Ring>) {
+    let trace = std::env::var_os("KORRI_PLAYER_TRACE").is_some();
     let mut segment = gst::FormattedSegment::<gst::ClockTime>::new();
     loop {
         let Some(object) = sink.try_pull_object(gst::ClockTime::from_mseconds(100)) else {
@@ -79,6 +80,9 @@ fn appsink_thread(sink: &gst_app::AppSink, ring: &Mutex<Ring>) {
             continue;
         };
         if let Some(event) = object.downcast_ref::<gst::Event>() {
+            if trace {
+                eprintln!("korri-player: appsink event {:?}", event.type_());
+            }
             match event.view() {
                 gst::EventView::StreamStart(_) => ring.lock().unwrap().stream_start(),
                 gst::EventView::Segment(s) => {
@@ -105,6 +109,9 @@ fn appsink_thread(sink: &gst_app::AppSink, ring: &Mutex<Ring>) {
             .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
             .collect();
         drop(map);
+        if trace {
+            eprintln!("korri-player: appsink t0={t0:.3} frames={}", data.len() / CHANNELS);
+        }
         store(ring, t0, data);
     }
 }

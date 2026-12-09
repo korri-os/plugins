@@ -40,6 +40,11 @@ def main(out):
         for part in ("a", "b", "long"):
             subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(out / f"{part}.wav"),
                             *args, str(out / f"{part}.{ext}")], check=True)
+    # The same MP3 from the lame CLI, whose LAME tag names the encoder
+    # "LAME"; ffmpeg's names it "Lavc".
+    for part in ("a", "b"):
+        subprocess.run(["lame", "--quiet", "-b", "192", str(out / f"{part}.wav"),
+                        str(out / f"{part}.lame.mp3")], check=True)
     # Format changes for a next item: 44.1 kHz mp3, mono flac.
     subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-t", "4", "-i", str(out / "long.wav"),
                     "-ar", "44100", "-c:a", "libmp3lame", str(out / "r44.mp3")], check=True)

@@ -267,6 +267,38 @@ def seekflush(fmt="flac"):
     return r
 
 
+def jump(fmt="flac"):
+    """A jump while playing (load_current, play): a stops at once and b's start follows."""
+    unit = "korri-player-bench-jump"
+    p = Player(unit)
+    r = {}
+    try:
+        node = find_stream(unit)
+        p.send(cmd="load_current", url=f"{BASE}/a.{fmt}", id="a"); r["loaded"] = p.wait("loaded", "error")
+        set_volume(node, VOL)
+        rec = Recorder(MEDIA / "rec-jump.wav")
+        rec_t0 = time.monotonic()
+        p.send(cmd="play"); p.wait("started")
+        time.sleep(1.0)
+        t_jump = time.monotonic() - rec_t0
+        p.send(cmd="load_current", url=f"{BASE}/b.{fmt}", id="b")
+        p.send(cmd="play")
+        r["started_b"] = p.wait("started", "error")
+        time.sleep(1.0)
+        wav = rec.stop()
+        x = np.load(MEDIA / "source.npy")
+        i0 = int((t_jump + 0.5) * 48000)
+        lag, corr = locate(wav[i0:], x[SPLIT:SPLIT + 4800])
+        r["b_heard_after_ms"] = round(lag / 48, 1)
+        r["corr"] = corr
+        # Any of a's sound between the jump and b's first sample is stale audio.
+        r["peak_between"] = round(float(np.abs(wav[i0 + 480:i0 + lag]).max()) if lag > 480 else 0.0, 4)
+    finally:
+        r["events"] = p.events()
+        p.close()
+    return r
+
+
 def stream(url, seek_to=30.0, play_s=8):
     """A long item over the network: load, play, seek, pause, play."""
     unit = "korri-player-bench-stream"
@@ -293,11 +325,32 @@ def stream(url, seek_to=30.0, play_s=8):
     return r
 
 
+def single(url):
+    """One item to its end: how long it was heard against its duration."""
+    unit = "korri-player-bench-single"
+    p = Player(unit)
+    r = {"url": url}
+    try:
+        p.send(cmd="load_current", url=url, id="s")
+        r["loaded"] = p.wait("loaded", "error", timeout=30)
+        p.send(cmd="play")
+        started = p.wait("started", "error", timeout=30)
+        ended = p.wait("ended", "error", timeout=120)
+        if started and ended:
+            r["heard_s"] = round(ended["t"] - started["t"], 3)
+    finally:
+        r["events"] = p.events()[:20]
+        p.close()
+        r["journal"] = journal(unit, 30)
+    return r
+
+
 def disconnect():
     """korrid goes away: the player exits."""
     unit = "korri-player-bench-disconnect"
     p = Player(unit)
-    p.s.close()
+    # makefile() holds the socket open; shutdown really ends the connection.
+    p.s.shutdown(socket.SHUT_RDWR); p.s.close()
     time.sleep(1.0)
     state = sh("systemctl", "--user", "show", "-p", "ActiveState", "-p", "Result", f"{unit}.service",
                check=False).split()
@@ -307,5 +360,5 @@ def disconnect():
 
 if __name__ == "__main__":
     fn = {"seam": seam, "badnext": badnext, "seekflush": seekflush, "stream": stream,
-          "disconnect": disconnect}[sys.argv[1]]
+          "disconnect": disconnect, "single": single, "jump": jump}[sys.argv[1]]
     print(json.dumps(fn(*sys.argv[2:]), indent=1, default=str))

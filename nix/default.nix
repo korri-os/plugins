@@ -5,6 +5,7 @@
   nixpkgs-eden,
   flake-utils,
   steam-engine-map,
+  korri-listening,
   gitConfigFile ? null,
 }:
 flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
@@ -44,6 +45,15 @@ flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
     heldPkgs = packageSet nixpkgs-held;
     heldMkPlugin = korri.lib.${system}.mkPlugin { pkgs = heldPkgs; };
     sunshine = import ../services/sunshine { inherit pkgs system; };
+    # Korri ADR 0112: the player program of plugins/player. Only the treaty
+    # crate enters the build, not the whole Korri tree.
+    korriPlayer = import ../services/korri-player/package.nix {
+      inherit pkgs;
+      treaty = builtins.path {
+        name = "korri-player-treaty";
+        path = korri-listening + "/contracts/player";
+      };
+    };
     # ADR 0099: the Rust viewer is the only client. Its current published
     # picture paths are x86_64; unsupported ARM devices lose streaming.
     viewer = import "${korri}/clients/viewer" { inherit pkgs; };
@@ -386,6 +396,7 @@ flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
       korri-cemu-bench = cemuBench;
       korri-cache = cacheTool;
       korri-plugin-churn-check = churnCheck;
+      korri-player = korriPlayer;
     }
     // pkgs.lib.optionalAttrs hasViewer {
       korri-plugin-viewer = viewerPlugin;

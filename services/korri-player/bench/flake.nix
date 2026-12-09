@@ -31,6 +31,7 @@
         ];
         packages = [
           pkgs.ffmpeg
+          pkgs.lame
           pkgs.caddy
           pkgs.curl
           pkgs.jq

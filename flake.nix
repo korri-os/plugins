@@ -21,6 +21,13 @@
       url = "path:./plugins/steam/engine-host/map";
       flake = false;
     };
+    # Korri's player treaty (contracts/player, ADR 0112), which korri-player
+    # implements. DEV: the Korri branch is not on GitHub yet; switch to
+    # github:korri-os/korri/<rev> once it is.
+    korri-listening = {
+      url = "git+file:///home/simonwjackson/code/sandbox/korri?ref=listening-slice-1";
+      flake = false;
+    };
   };
 
   # Index only. Publisher owns its package set; Core supplies the build interface.
@@ -32,6 +39,7 @@
       nixpkgs-eden,
       flake-utils,
       steam-engine-map,
+      korri-listening,
       ...
     }:
     (import ./nix {
@@ -42,6 +50,7 @@
         nixpkgs-eden
         flake-utils
         steam-engine-map
+        korri-listening
         ;
     })
     // {
@@ -53,6 +62,7 @@
           nixpkgs-eden
           flake-utils
           steam-engine-map
+          korri-listening
           ;
         gitConfigFile = "/run/korri-github-source-auth/gitconfig";
       };

@@ -1,10 +1,10 @@
-//! playbin3 driven by the treaty's commands (ADR 0112).
+//! GStreamer's playbin driven by the treaty's commands (ADR 0112).
 //!
 //! One thread owns the engine and takes every input from one channel:
 //! korrid's commands, the bus, what the output heard, probe results and a
 //! one-second tick. Only `about-to-finish`, which GStreamer calls from a
 //! streaming thread, shares state with it (`Handoff`). The engine never holds
-//! that lock across a playbin3 call: a state change can wait for a streaming
+//! that lock across a playbin call: a state change can wait for a streaming
 //! thread that waits for the lock.
 use crate::output::Output;
 use crate::probe;
@@ -34,7 +34,7 @@ pub struct Item {
 struct Handoff {
     /// Probed and ready for `about-to-finish`.
     ready: Option<Item>,
-    /// Given to playbin3; becomes current at its stream-start.
+    /// Given to playbin; becomes current at its stream-start.
     queued: Option<Item>,
     /// `about-to-finish` came with nothing ready: hand the next item at once
     /// when its probe passes.
@@ -47,7 +47,7 @@ pub struct Engine {
     events: mpsc::Sender<Event>,
     inbox: mpsc::Sender<Msg>,
     handoff: Arc<Mutex<Handoff>>,
-    /// The item playbin3 decodes. The output may still be playing the one
+    /// The item playbin decodes. The output may still be playing the one
     /// before it for a few hundred milliseconds.
     current: Option<Item>,
     probing: Option<u64>,
@@ -85,9 +85,12 @@ impl Engine {
         events: mpsc::Sender<Event>,
         inbox: mpsc::Sender<Msg>,
     ) -> Result<Self, String> {
-        let playbin = gst::ElementFactory::make("playbin3")
+        // playbin, not playbin3: GStreamer 1.28's playbin3 loses most of an
+        // Ogg/Opus item over HTTP (oggdemux's push-mode duration check and
+        // seek back); playbin plays it whole and without a gap (bench, 2026-12-09).
+        let playbin = gst::ElementFactory::make("playbin")
             .build()
-            .map_err(|e| format!("playbin3: {e}"))?;
+            .map_err(|e| format!("playbin: {e}"))?;
         playbin.set_property_from_str("flags", "audio+buffering");
         playbin.set_property("audio-sink", &audio_sink);
         let handoff = Arc::new(Mutex::new(Handoff::default()));
@@ -109,7 +112,7 @@ impl Engine {
                 None
             });
         }
-        let bus = playbin.bus().ok_or("playbin3 has no bus")?;
+        let bus = playbin.bus().ok_or("playbin has no bus")?;
         {
             let inbox = inbox.clone();
             std::thread::Builder::new()
@@ -248,7 +251,7 @@ impl Engine {
             eprintln!("korri-player: next {} arrived after the end", item.id);
             return;
         }
-        // playbin3 asked already; it still takes a uri until its source ends.
+        // playbin asked already; it still takes a uri until its source ends.
         eprintln!("korri-player: hand {} after about-to-finish", item.id);
         self.output.ring.lock().unwrap().hand(&item.id, true);
         h.queued = Some(item.clone());
@@ -368,7 +371,7 @@ impl Engine {
         self.failed = true;
         let queued = self.handoff.lock().unwrap().queued.take();
         if let Some(next) = queued {
-            // A next item that passed its probe and failed in playbin3 still
+            // A next item that passed its probe and failed in playbin still
             // takes the pipeline down. The current item plays out what the
             // ring holds, then ends.
             let _ = self.playbin.set_state(gst::State::Ready);

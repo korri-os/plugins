@@ -92,6 +92,23 @@
         "type": "github"
       }
     },
+    "korri-listening": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796785667,
+        "narHash": "sha256-7DXSr4lCuVpJqFcQB/y8bEsUUpOSVlF2XcpbQIoToj4=",
+        "ref": "listening-slice-1",
+        "rev": "2016f939e34afa769b058b4b4e3b3f2675da5dfa",
+        "revCount": 4412,
+        "type": "git",
+        "url": "file:///home/simonwjackson/code/sandbox/korri"
+      },
+      "original": {
+        "ref": "listening-slice-1",
+        "type": "git",
+        "url": "file:///home/simonwjackson/code/sandbox/korri"
+      }
+    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1790185690,
@@ -177,6 +194,7 @@
       "inputs": {
         "flake-utils": "flake-utils",
         "korri": "korri",
+        "korri-listening": "korri-listening",
         "nixpkgs": "nixpkgs_2",
         "nixpkgs-eden": "nixpkgs-eden",
         "nixpkgs-held": "nixpkgs-held",
