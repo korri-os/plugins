@@ -20,6 +20,11 @@ import time
 
 from PIL import Image
 
+# korrid wraps every launch in bubblewrap (Core ADR 0015, ef6794a9d); a hosted
+# runner's Nix sandbox refuses its user namespace. This fixture checks the
+# plugin's plan and program, not the wrap, so it opts out explicitly.
+COMPOSITION = {"modifiers": [], "withoutBubblewrap": True}
+
 package, engine, korrid, system, fixtures, public_fixture = sys.argv[1:]
 package, engine = Path(package), Path(engine)
 manifest = json.loads((package / "manifest.json").read_text())
@@ -117,7 +122,7 @@ def command(quest, account):
         "plugin-run",
         str(package / "plugin.ts"),
         json.dumps(request),
-        json.dumps({"modifiers": []}),
+        json.dumps(COMPOSITION),
         "fixture",
     ]
 

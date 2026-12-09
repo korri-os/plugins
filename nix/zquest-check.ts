@@ -6,6 +6,11 @@ import process from "node:process"
 import type { PluginLaunchInput } from "../contracts/generated/korrid"
 import * as plugin from "../plugins/zquest-classic/plugin"
 
+// korrid wraps every launch in bubblewrap (Core ADR 0015, ef6794a9d); a hosted
+// runner's Nix sandbox refuses its user namespace. This fixture checks the
+// plugin's plan and program, not the wrap, so it opts out explicitly.
+const composition = { modifiers: [], withoutBubblewrap: true }
+
 const { handlers, name, runners, systems } = plugin
 assert.ok(!("discovery" in plugin))
 assert.ok(!("sessionControls" in plugin))
@@ -76,7 +81,7 @@ for (const contentPath of [
     korridCli,
     [
       "plugin-run", join(packagePath, "plugin.ts"), JSON.stringify(input),
-      JSON.stringify({ modifiers: [] }), "fixture",
+      JSON.stringify(composition), "fixture",
     ],
     { encoding: "utf8" },
   )
@@ -97,7 +102,7 @@ for (const contentPath of [
         "plugin-run",
         join(packagePath, "plugin.ts"),
         JSON.stringify({ ...input, ...unsupported }),
-        JSON.stringify({ modifiers: [] }), "fixture",
+        JSON.stringify(composition), "fixture",
       ],
       { encoding: "utf8" },
     )

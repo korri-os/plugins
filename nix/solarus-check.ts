@@ -7,6 +7,11 @@ import process from "node:process"
 import type { PluginLaunchInput } from "../contracts/generated/korrid"
 import * as plugin from "../plugins/solarus/plugin"
 
+// korrid wraps every launch in bubblewrap (Core ADR 0015, ef6794a9d); a hosted
+// runner's Nix sandbox refuses its user namespace. This fixture checks the
+// plugin's plan and program, not the wrap, so it opts out explicitly.
+const composition = { modifiers: [], withoutBubblewrap: true }
+
 const { handlers, name, runners, systems } = plugin
 assert.ok(!("discovery" in plugin))
 assert.ok(!("sessionControls" in plugin))
@@ -79,7 +84,7 @@ try {
     }), expected)
     const launch = spawnSync(korridCli, [
       "plugin-run", join(packagePath, "plugin.ts"), JSON.stringify(input),
-      JSON.stringify({ modifiers: [] }), "fixture",
+      JSON.stringify(composition), "fixture",
     ], { encoding: "utf8", timeout: 30_000 })
     assert.equal(launch.status, 0, launch.stderr)
     assert.equal(launch.stdout, `${contentPath}\0${accountRoot}\0${accountRoot}\0`)
@@ -100,7 +105,7 @@ try {
       assert.throws(() => handlers["launch.prepare"](invalid))
       const rejected = spawnSync(korridCli, [
         "plugin-run", join(packagePath, "plugin.ts"), JSON.stringify(invalid),
-        JSON.stringify({ modifiers: [] }), "fixture",
+        JSON.stringify(composition), "fixture",
       ], { encoding: "utf8", timeout: 30_000 })
       assert.notEqual(rejected.status, 0, `accepted ${JSON.stringify(unsupported)}; stderr=${rejected.stderr}; stdout=${rejected.stdout}`)
       assert.equal(rejected.stdout, "")
