@@ -143,9 +143,15 @@ the bytes.
   `alternate`, `blurred`, `material`, `white` or `black`, or it has none.
   This is ported as it is. It means a `no_logo` tile, which the request asks
   for, is not used.
-- **Order within a list:** the preferred size, then style, then `language`
-  `en` first, then the API's own order. `score` is not used: it was 0 on all
-  444 assets observed.
+- **Language:** each list keeps only its best language group, by the asset's
+  own `language`: `en` first, then an asset that names no language, then any
+  other language. korrid gives a plugin no locale, so the preferred language
+  is English. A surface shows the largest image of a kind wherever it stands
+  in the list, so an image in another language must not reach korrid while
+  one in English exists: Wario Land 4's largest logo is its Chinese one
+  (2640x790), and Velvet showed it on the Thor.
+- **Order within a list:** the preferred size, then style, then the API's own
+  order. `score` is not used: it was 0 on all 444 assets observed.
 - **Preferred size:** the plugin prefers art of the size a 1920x1080 screen
   needs, and it prefers a logo between 480 and 1024 px wide. korrid keeps the
   first four of a kind. Every other asset still follows, so a game that has only
@@ -191,8 +197,8 @@ download, and `plugin.nix` needs the new host and a new approval.
 - Three more roles: `poster`, `hero` and `logo` (Velvet contract, 2026-11-11).
 - The search sends the title as it is. Main sent the normalized title and
   `types=game`. The responses observed on 2026-11-11 answer plain titles.
-- The order is preferred size, style, language, API order. Main ordered by
-  `score`.
+- Only the best language group is kept, then the order is preferred size,
+  style, API order. Main ordered by `score`.
 - Every art request sends `nsfw=false`, `humor=false` and `epilepsy=false`.
   Main sent none of them.
 - The asset's `nsfw`, `humor` and `epilepsy` flags are read. Main read only
@@ -227,6 +233,7 @@ header and is in no file. Each asset's `author` is removed and its `notes` is
 | `super-metroid-logos.json` | 4 of 17: positions 0, 4, 7, 12. |
 | `tetris-logos.json` | Every asset: 3 logos, 2364, 463 and 1155 px wide. |
 | `anguna-posters.json`, `anguna-heroes.json`, `anguna-logos.json` | Every asset: 2 posters, 0 heroes, 2 logos. |
+| `wario-land-4-logos.json` | The live answer, status 200, to this plugin's logo request for game 35607, saved on 2026-12-09: every asset, 7 logos. Four are English; the largest, 86319 (2640x790), is Chinese. |
 
 There is no live probe: a probe needs a key.
 

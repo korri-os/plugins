@@ -382,25 +382,38 @@ function logoSizeGroup(asset: ArtAsset): number {
   return asset.width <= LOGO_MAX_WIDTH ? 0 : 1
 }
 
-// The list's size group first, then style preference, then English, then the
-// API's own order. Not `score`: it was 0 on all 444 assets observed.
+// The language Korri shows art in. korrid gives a plugin no locale, so it is
+// English.
+const PREFERRED_LANGUAGE = "en"
+
+// The asset's own `language`: the preferred language first, then an asset that
+// names no language, then any other language.
+function languageGroup(asset: ArtAsset): number {
+  if (asset.language === PREFERRED_LANGUAGE) return 0
+  if (asset.language === undefined || asset.language === null || asset.language === "") return 1
+  return 2
+}
+
+// Only the assets of the best language group the list has. A surface picks
+// the largest image of a kind, whatever its place, so a logo in another
+// language must not reach korrid while one in the preferred language exists
+// (Wario Land 4: its largest logo is the Chinese one). Within that group, the
+// list's size group first, then style preference, then the API's own order.
+// Not `score`: it was 0 on all 444 assets observed.
 function listCandidates(list: ArtList, assets: readonly ArtAsset[]): Candidate[] {
-  return assets
+  const ranked = assets
     .filter(asset => list.keepsStyle(asset.style))
     .map((asset, apiOrder) => ({
       asset,
       apiOrder,
+      language: languageGroup(asset),
       size: list.sizeGroup(asset),
       style: (asset.style === undefined ? undefined : list.styleRank.get(asset.style)) ?? UNRANKED_STYLE,
-      language: asset.language === "en" ? 0 : 1,
     }))
-    .sort(
-      (a, b) =>
-        a.size - b.size ||
-        a.style - b.style ||
-        a.language - b.language ||
-        a.apiOrder - b.apiOrder,
-    )
+  const best = Math.min(...ranked.map(({ language }) => language))
+  return ranked
+    .filter(({ language }) => language === best)
+    .sort((a, b) => a.size - b.size || a.style - b.style || a.apiOrder - b.apiOrder)
     .map(({ asset }) => ({
       kind: list.kind,
       ...(isPixelCount(asset.width) ? { width: asset.width } : {}),

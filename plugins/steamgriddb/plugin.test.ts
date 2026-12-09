@@ -28,6 +28,7 @@ const superMetroidHeroes = fixture("super-metroid-heroes.json")
 const angunaPosters = fixture("anguna-posters.json")
 const angunaHeroes = fixture("anguna-heroes.json")
 const angunaLogos = fixture("anguna-logos.json")
+const warioLand4Logos = fixture("wario-land-4-logos.json")
 
 const POKEMON = "Pokémon Emerald Version"
 
@@ -340,8 +341,8 @@ describe("candidates", () => {
       candidates: [
         // Pictures take turns: hero, poster (no tile list was recorded).
         // Heroes: no wider than 1920 px first (alternate, then material),
-        // then the wider one. Posters: alternate in English, alternate in
-        // other languages, material, then white_logo and no_logo.
+        // then the wider one. Posters: English only, as the list has English
+        // ones: alternate, material, then white_logo and no_logo.
         hero("2748", 1920, 620),
         {
           kind: "picture",
@@ -355,45 +356,36 @@ describe("candidates", () => {
         hero("15907", 1920, 620),
         poster("370856"),
         hero("142599", 1920, 620),
-        poster("772444"),
-        hero("145705", 3840, 1240),
-        poster("772442"),
-        poster("772440"),
         poster("341136"),
+        hero("145705", 3840, 1240),
         poster("274559"),
         poster("858678"),
-        // logo: 480 to 1024 px wide first (official with English first, then
-        // white), then the wider ones in the same order, then the narrow one.
+        // logo: English only. 480 to 1024 px wide first (official, then
+        // white), then the wider ones in the same order.
         logo("122408", 830, 355),
-        logo("151629", 1000, 616),
         logo("185519", 654, 343),
         logo("6894", 3611, 1877),
         logo("163959", 1596, 886),
-        logo("123823", 7682, 1922),
         logo("146694", 1088, 735),
-        logo("163962", 1596, 958),
-        logo("80111", 231, 84),
       ],
       externalIds: matched(34971),
     })
   })
 
-  test("orders by size group, then style, then English, then the API's order", () => {
+  test("keeps the best language group, then orders by size group, style and the API's order", () => {
     const output = call(POKEMON, pokemonArt({ tile: variedTiles }))
     // main keeps alternate, blurred and material tiles only: `no_logo` (1)
-    // and `white_logo` (5) are dropped.
+    // and `white_logo` (5) are dropped. The Japanese tile (3) is dropped:
+    // the list has English ones.
     expect(idsOf(output, "tile")).toEqual([
       "4", // alternate en
-      "3", // alternate ja
       "2", // material en
       "6", // blurred en
     ])
+    // 772444 (ja), 772442 (it) and 772440 (fr) are dropped.
     expect(idsOf(output, "poster")).toEqual([
       "169090", // alternate en
       "370856", // alternate en
-      "772444", // alternate ja
-      "772442", // alternate it
-      "772440", // alternate fr
       "341136", // material en
       "274559", // white_logo en
       "858678", // no_logo en
@@ -404,16 +396,13 @@ describe("candidates", () => {
       "142599", // material 1920x620
       "145705", // alternate 3840x1240
     ])
+    // 151629 (es), 123823 (ja), 163962 (it) and 80111 (zh) are dropped.
     expect(idsOf(output, "logo")).toEqual([
       "122408", // 480 to 1024 px: official en 830x355
-      "151629", // official es 1000x616
       "185519", // white en 654x343
       "6894", // wider: official en 3611x1877
       "163959", // official en 1596x886
-      "123823", // official ja 7682x1922
       "146694", // custom en 1088x735
-      "163962", // custom it 1596x958
-      "80111", // narrower: official zh 231x84
     ])
   })
 
@@ -504,9 +493,10 @@ describe("candidates", () => {
         url: "https://cdn2.steamgriddb.com/logo/5fc6bba3b49d8765a27712ef46444a54.png",
       },
     })
-    // Three groups, in this order: 480 to 1024 px, wider, narrower.
+    // The groups in this order: 480 to 1024 px, wider. The one narrower
+    // logo is Chinese, and the list has English ones.
     const group = (width = 0) => (width < 480 ? 2 : width <= 1024 ? 0 : 1)
-    expect(logos.map(candidate => group(candidate.width))).toEqual([0, 0, 0, 1, 1, 1, 1, 1, 2])
+    expect(logos.map(candidate => group(candidate.width))).toEqual([0, 0, 1, 1, 1])
   })
 
   test("picks a wide logo over a narrow one: Tetris (Game Boy)", () => {
@@ -573,9 +563,9 @@ describe("candidates", () => {
       { ...assets[1], style: "custom" },
       { ...assets[2], width: 240, height: 75 },
     ])
+    // The Japanese one (24679) is dropped: the list has English ones.
     expect(idsOf(call(POKEMON, pokemonArt({ logo: narrow })), "logo")).toEqual([
       "3826", // official en
-      "24679", // official ja
       "14389", // custom en
     ])
   })
@@ -624,7 +614,6 @@ describe("candidates", () => {
     })
     expect(idsOf(call(POKEMON, pokemonArt({ tile: unstyled })), "tile")).toEqual([
       "4",
-      "3",
       "2",
       "6",
       "1",
@@ -664,7 +653,51 @@ describe("candidates", () => {
       expect(idsOf(call(POKEMON, pokemonArt({ poster })), "poster")).toEqual(expected)
     }
     const harmless = editedAsset(pokemonPosters, 169090, { tags: ["box art"] })
-    expect(idsOf(call(POKEMON, pokemonArt({ poster: harmless })), "poster")).toHaveLength(8)
+    expect(idsOf(call(POKEMON, pokemonArt({ poster: harmless })), "poster")).toHaveLength(5)
+  })
+
+  test("never sends a Chinese logo while English ones exist: Wario Land 4", () => {
+    // Observed: 7 logos. The largest is Chinese (86319, 2640x790); three
+    // English official logos come first in the API's order. A surface shows
+    // the largest logo korrid keeps, and korrid keeps the first four.
+    const output = call(POKEMON, pokemonArt({ logo: warioLand4Logos }))
+    expect(idsOf(output, "logo")).toEqual([
+      "71556", // official en 1554x542
+      "11314", // official en 1387x454
+      "86316", // official en 1910x660
+      "122010", // custom en 1910x660
+    ])
+    const kept = candidatesOf(output)
+      .filter(candidate => candidate.kind === "logo")
+      .slice(0, 4)
+    const largest = kept.reduce((a, b) => ((b.width ?? 0) * (b.height ?? 0) > (a.width ?? 0) * (a.height ?? 0) ? b : a))
+    expect(largest.source.id).toBe("86316")
+  })
+
+  test("prefers an asset that names no language over one in another language", () => {
+    const logos = edited(warioLand4Logos, assets =>
+      assets
+        .filter(asset => asset.language !== "en")
+        .concat([{ ...assets[0], id: 1, language: undefined }, { ...assets[0], id: 2, language: "" }]),
+    )
+    expect(idsOf(call(POKEMON, pokemonArt({ logo: logos })), "logo")).toEqual(["1", "2"])
+  })
+
+  test("still sends art in other languages when a list has no other", () => {
+    // Wario Land 4's Chinese and Japanese logos alone: size group, then the
+    // API's order. Pictures follow the same rule.
+    const foreign = edited(warioLand4Logos, assets => assets.filter(asset => asset.language !== "en"))
+    expect(idsOf(call(POKEMON, pokemonArt({ logo: foreign })), "logo")).toEqual([
+      "86319", // zh
+      "86320", // ja
+      "86318", // ja
+    ])
+    const posters = edited(pokemonPosters, assets => assets.filter(asset => asset.language !== "en"))
+    expect(idsOf(call(POKEMON, pokemonArt({ poster: posters })), "poster")).toEqual([
+      "772444", // ja
+      "772442", // it
+      "772440", // fr
+    ])
   })
 
   test("answers no candidates when every asset is flagged", () => {
