@@ -11,6 +11,6 @@ ref=${KORRI_REF:-listening-slice-1}
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 git -C "$korri" archive "$ref" contracts/player | tar -x -C "$stage"
-rsync -a --delete --exclude target --exclude treaty --exclude bench/media "$here/" simon@aka:korri-player-bench/
+rsync -a --delete --exclude target --exclude treaty --exclude bench/media --exclude results "$here/" simon@aka:korri-player-bench/
 rsync -a --delete "$stage/contracts/player/" simon@aka:korri-player-bench/treaty/
 echo "synced $here and $korri@$ref:contracts/player to aka:korri-player-bench"

@@ -3,7 +3,7 @@
   # and to measure it (seams, a bad next item, the level before the first
   # sound). nixpkgs is the revision this repository's flake.lock pins, so the
   # bench's GStreamer and PipeWire are the package's.
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/4975466d324710c576dc11ad614684e6bd8cad8e";
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/02c087f3fe673c9e317f206a627cb6b910336dbe";
   outputs =
     { nixpkgs, ... }:
     let
