@@ -119,5 +119,9 @@ fn read_commands(
 }
 
 fn protocol_error(events: &mpsc::Sender<Event>, message: String) {
-    let _ = events.send(Event::Error { id: None, kind: "protocol".into(), message });
+    let _ = events.send(Event::Error {
+        id: None,
+        kind: "protocol".into(),
+        message,
+    });
 }

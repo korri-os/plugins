@@ -19,7 +19,11 @@ pub enum Msg {
     Command(Command),
     Bus(gst::Message),
     Heard(Heard),
-    Probed { token: u64, item: Item, outcome: Result<(), probe::Failure> },
+    Probed {
+        token: u64,
+        item: Item,
+        outcome: Result<(), probe::Failure>,
+    },
     Tick,
 }
 
@@ -151,7 +155,11 @@ impl Engine {
                 Msg::Command(command) => self.command(command),
                 Msg::Bus(message) => self.bus(&message),
                 Msg::Heard(heard) => self.heard(heard),
-                Msg::Probed { token, item, outcome } => self.probed(token, item, outcome),
+                Msg::Probed {
+                    token,
+                    item,
+                    outcome,
+                } => self.probed(token, item, outcome),
                 Msg::Tick => self.tick(),
             }
         }
@@ -216,10 +224,16 @@ impl Engine {
         // A newer next replaces one that was probed but not yet handed.
         self.handoff.lock().unwrap().ready = None;
         let (token, inbox) = (self.token, self.inbox.clone());
-        let spawned = std::thread::Builder::new().name("probe".into()).spawn(move || {
-            let outcome = probe::probe(&item.url);
-            let _ = inbox.send(Msg::Probed { token, item, outcome });
-        });
+        let spawned = std::thread::Builder::new()
+            .name("probe".into())
+            .spawn(move || {
+                let outcome = probe::probe(&item.url);
+                let _ = inbox.send(Msg::Probed {
+                    token,
+                    item,
+                    outcome,
+                });
+            });
         if let Err(e) = spawned {
             eprintln!("korri-player: cannot start a probe: {e}");
         }
@@ -231,7 +245,10 @@ impl Engine {
         }
         self.probing = None;
         if let Err(failure) = outcome {
-            eprintln!("korri-player: next {} failed its probe: {}", item.id, failure.message);
+            eprintln!(
+                "korri-player: next {} failed its probe: {}",
+                item.id, failure.message
+            );
             self.emit(Event::Error {
                 id: Some(item.id),
                 kind: failure.kind.into(),
@@ -275,7 +292,11 @@ impl Engine {
         let flags = gst::SeekFlags::FLUSH | gst::SeekFlags::ACCURATE;
         if let Err(e) = self.playbin.seek_simple(flags, target) {
             let id = self.current.as_ref().map(|c| c.id.clone());
-            self.emit(Event::Error { id, kind: "seek".into(), message: e.to_string() });
+            self.emit(Event::Error {
+                id,
+                kind: "seek".into(),
+                message: e.to_string(),
+            });
         }
     }
 
@@ -345,7 +366,10 @@ impl Engine {
     /// The current item's duration, kept by id: the output may still be
     /// playing the item before it.
     fn note_duration(&mut self) -> Option<f64> {
-        let dur = self.playbin.query_duration::<gst::ClockTime>().map(seconds)?;
+        let dur = self
+            .playbin
+            .query_duration::<gst::ClockTime>()
+            .map(seconds)?;
         let id = self.current.as_ref()?.id.clone();
         self.durations.insert(id, dur);
         Some(dur)
@@ -379,7 +403,11 @@ impl Engine {
             ring.take_back();
             ring.mark_eos();
             drop(ring);
-            self.emit(Event::Error { id: Some(next.id), kind: kind.into(), message });
+            self.emit(Event::Error {
+                id: Some(next.id),
+                kind: kind.into(),
+                message,
+            });
             return;
         }
         let id = self.current.as_ref().map(|c| c.id.clone());
@@ -395,6 +423,10 @@ impl Engine {
         let pos = ring.position();
         ring.flush(pos);
         drop(ring);
-        self.emit(Event::Error { id, kind: kind.into(), message });
+        self.emit(Event::Error {
+            id,
+            kind: kind.into(),
+            message,
+        });
     }
 }

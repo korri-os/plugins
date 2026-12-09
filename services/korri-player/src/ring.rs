@@ -30,9 +30,17 @@ struct Named {
 /// What the output heard while it drained the ring.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Heard {
-    Started { id: String },
-    Switched { from: String, id: String, gapless: bool },
-    Ended { id: String },
+    Started {
+        id: String,
+    },
+    Switched {
+        from: String,
+        id: String,
+        gapless: bool,
+    },
+    Ended {
+        id: String,
+    },
 }
 
 /// What became of a chunk.
@@ -66,7 +74,10 @@ impl Ring {
     /// first segment.
     pub fn reset(&mut self, first: &str) {
         *self = Ring {
-            ids: vec![Named { id: first.to_owned(), gapless: true }],
+            ids: vec![Named {
+                id: first.to_owned(),
+                gapless: true,
+            }],
             dropping: true,
             ..Ring::default()
         };
@@ -75,7 +86,10 @@ impl Ring {
     /// The item GStreamer will start next. `gapless` is false when the engine
     /// had to restart the pipeline for it.
     pub fn hand(&mut self, id: &str, gapless: bool) {
-        self.ids.push(Named { id: id.to_owned(), gapless });
+        self.ids.push(Named {
+            id: id.to_owned(),
+            gapless,
+        });
     }
 
     /// Takes back the last handed item if GStreamer has not started it.
@@ -121,7 +135,12 @@ impl Ring {
             return Push::Full(data);
         }
         self.frames += frames;
-        self.chunks.push_back(Chunk { seq: self.in_seq, t0, data, pos: 0 });
+        self.chunks.push_back(Chunk {
+            seq: self.in_seq,
+            t0,
+            data,
+            pos: 0,
+        });
         Push::Stored
     }
 
@@ -148,7 +167,9 @@ impl Ring {
     pub fn fill(&mut self, out: &mut [f32], heard: &mut Vec<Heard>) {
         let mut i = 0;
         while i < out.len() {
-            let Some(chunk) = self.chunks.front_mut() else { break };
+            let Some(chunk) = self.chunks.front_mut() else {
+                break;
+            };
             let n = (chunk.data.len() - chunk.pos).min(out.len() - i);
             out[i..i + n].copy_from_slice(&chunk.data[chunk.pos..chunk.pos + n]);
             chunk.pos += n;
@@ -185,7 +206,9 @@ impl Ring {
             return;
         };
         match from {
-            None => heard.push(Heard::Started { id: named.id.clone() }),
+            None => heard.push(Heard::Started {
+                id: named.id.clone(),
+            }),
             Some(from) => heard.push(Heard::Switched {
                 from,
                 id: named.id.clone(),

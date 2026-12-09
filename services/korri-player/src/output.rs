@@ -95,22 +95,32 @@ fn appsink_thread(sink: &gst_app::AppSink, ring: &Mutex<Ring>) {
             }
             continue;
         }
-        let Some(buffer) = object.downcast_ref::<gst::Sample>().and_then(|s| s.buffer()) else {
+        let Some(buffer) = object
+            .downcast_ref::<gst::Sample>()
+            .and_then(|s| s.buffer())
+        else {
             continue;
         };
         let t0 = buffer
             .pts()
             .and_then(|pts| segment.to_stream_time(pts))
             .map_or(0.0, |t| t.nseconds() as f64 / 1e9);
-        let Ok(map) = buffer.map_readable() else { continue };
+        let Ok(map) = buffer.map_readable() else {
+            continue;
+        };
         let data: Vec<f32> = map
             .as_slice()
-            .chunks_exact(4)
-            .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|b| f32::from_le_bytes(*b))
             .collect();
         drop(map);
         if trace {
-            eprintln!("korri-player: appsink t0={t0:.3} frames={}", data.len() / CHANNELS);
+            eprintln!(
+                "korri-player: appsink t0={t0:.3} frames={}",
+                data.len() / CHANNELS
+            );
         }
         store(ring, t0, data);
     }
@@ -169,7 +179,9 @@ fn pw_thread(
     pw::init();
     let mainloop = pw::main_loop::MainLoopRc::new(None).map_err(|e| e.to_string())?;
     let context = pw::context::ContextRc::new(&mainloop, None).map_err(|e| e.to_string())?;
-    let core = context.connect_rc(None).map_err(|e| format!("PipeWire: {e}"))?;
+    let core = context
+        .connect_rc(None)
+        .map_err(|e| format!("PipeWire: {e}"))?;
     let stream = pw::stream::StreamRc::new(core.clone(), "korri-player", properties())
         .map_err(|e| e.to_string())?;
     let mut scratch: Vec<f32> = Vec::new();
@@ -185,14 +197,20 @@ fn pw_thread(
             }
         })
         .process(move |stream, _| {
-            let Some(mut buffer) = stream.dequeue_buffer() else { return };
+            let Some(mut buffer) = stream.dequeue_buffer() else {
+                return;
+            };
             let requested = buffer.requested() as usize;
             let stride = 4 * CHANNELS;
             let data = &mut buffer.datas_mut()[0];
             let mut frames = 0;
             if let Some(slice) = data.data() {
                 let room = slice.len() / stride;
-                frames = if requested > 0 { requested.min(room) } else { room };
+                frames = if requested > 0 {
+                    requested.min(room)
+                } else {
+                    room
+                };
                 scratch.resize(frames * CHANNELS, 0.0);
                 ring.lock().unwrap().fill(&mut scratch, &mut events);
                 for (k, v) in scratch.iter().enumerate() {

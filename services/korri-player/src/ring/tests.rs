@@ -40,7 +40,11 @@ fn the_first_sound_is_started_and_the_seam_is_one_switch() {
         heard,
         vec![
             Heard::Started { id: "a".into() },
-            Heard::Switched { from: "a".into(), id: "b".into(), gapless: true },
+            Heard::Switched {
+                from: "a".into(),
+                id: "b".into(),
+                gapless: true
+            },
         ]
     );
     assert_eq!(ring.playing_id(), Some("b"));
@@ -57,7 +61,13 @@ fn ended_is_heard_once_after_the_last_frame() {
     ring.mark_eos();
     let (out, heard) = drain(&mut ring, 4);
     assert_eq!(&out[4..], &[0.0; 4]);
-    assert_eq!(heard, vec![Heard::Started { id: "a".into() }, Heard::Ended { id: "a".into() }]);
+    assert_eq!(
+        heard,
+        vec![
+            Heard::Started { id: "a".into() },
+            Heard::Ended { id: "a".into() }
+        ]
+    );
     let (_, heard) = drain(&mut ring, 4);
     assert!(heard.is_empty());
     assert!(ring.has_ended());
@@ -119,5 +129,12 @@ fn a_restarted_next_reports_its_gap() {
     ring.segment();
     ring.push(0.0, frames(1, 0.2));
     let (_, heard) = drain(&mut ring, 2);
-    assert_eq!(heard[1], Heard::Switched { from: "a".into(), id: "b".into(), gapless: false });
+    assert_eq!(
+        heard[1],
+        Heard::Switched {
+            from: "a".into(),
+            id: "b".into(),
+            gapless: false
+        }
+    );
 }

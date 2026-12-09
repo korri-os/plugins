@@ -30,14 +30,23 @@ pub fn probe(url: &str) -> Result<(), Failure> {
     match info.result() {
         pbutils::DiscovererResult::Ok => {}
         pbutils::DiscovererResult::Timeout => {
-            return Err(Failure { kind: "timeout", message: "no answer in time".into() })
+            return Err(Failure {
+                kind: "timeout",
+                message: "no answer in time".into(),
+            })
         }
         other => {
-            return Err(Failure { kind: "stream", message: format!("cannot play: {other:?}") })
+            return Err(Failure {
+                kind: "stream",
+                message: format!("cannot play: {other:?}"),
+            })
         }
     }
     if info.audio_streams().is_empty() {
-        return Err(Failure { kind: "stream", message: "no audio stream".into() });
+        return Err(Failure {
+            kind: "stream",
+            message: "no audio stream".into(),
+        });
     }
     Ok(())
 }
