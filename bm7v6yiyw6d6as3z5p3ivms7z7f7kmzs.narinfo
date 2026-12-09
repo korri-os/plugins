@@ -1,0 +1,10 @@
+StorePath: /nix/store/bm7v6yiyw6d6as3z5p3ivms7z7f7kmzs-steam-session-run
+URL: https://github.com/korri-os/plugins/releases/download/build-c762bd22b60b-modifier-ids/07x5cwvy461a55dlyi2dym0yj7swff0nlfbwwi0pbpvlwlmd6li1.nar.xz
+Compression: xz
+FileHash: sha256:07x5cwvy461a55dlyi2dym0yj7swff0nlfbwwi0pbpvlwlmd6li1
+FileSize: 8888
+NarHash: sha256:0sd6ma5yffmqb4lq60sy6qgsq8fdxnddx0brvw46sd8wl49h9fzy
+NarSize: 26280
+References: 2lgg8jqyzjp60svh7kmp39kqwnig31p2-util-linux-2.42.4-bin 4cxn28ri5r4z6z9wbp79g4w020d7g2r4-steam-1.0.0.87 6v6zrg9w5q3nfz7njg54x8dlsdkk1isk-steam-vdf-settings 99v13ig4382mngi6ggf0csqi7rfa04j5-findutils-4.11.0 9vdq3sa478x8j5d94rz5h2s7z906ircq-steam-arm64-helpers-1 9wc73n5izv0m7ppjbibi4hbr68rba1lj-gnused-4.10 c3f45pxlb81gzz4w1nym7lpznfypva7s-gnugrep-3.12 cb987zkxvsv0490753ilrvn5yk7ylgxi-coreutils-9.12 fmg6kh4sx6ljgwqnxccc5j7y1ps572j5-systemd-262 nnm9gdr70ihc6zc9298mzz8jpcgaciql-bash-5.3p20 nzsflqrk0zdljly9jhx82l784hl5rmc4-diffutils-3.12 rszbxwc5p9kgiyb4n2rz5b5dn58qlg4m-acl-2.4.0-bin y733samykhd49crbck70qzsl315zq3hw-procps-4.0.7 zr5yk5jh44bl0jbpm7wfggh84z150a1v-steam-session-steps.sh zwck8p6gis60l3pach2sj4g84xpfxxrz-steam-failure.sh
+Deriver: 4hwbyln2y6fj05qvfcfk7a01si3z06ak-steam-session-run.drv
+Sig: korri-plugins-1:6pr06VAmw4EByGbEPY9BS/VuINOdFr3EVtY4A+KRHJH8vCK2ixLqUfl3WpelJRkDxTPEEb8/il3Ozuj4DlzjCQ==

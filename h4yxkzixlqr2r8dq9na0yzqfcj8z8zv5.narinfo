@@ -1,0 +1,10 @@
+StorePath: /nix/store/h4yxkzixlqr2r8dq9na0yzqfcj8z8zv5-libretro-fmsx-0-unstable-2026-09-26
+URL: https://github.com/korri-os/plugins/releases/download/build-c762bd22b60b-modifier-ids/0m2kmpv6p87bsw3ypw79qxa9gql02w1c0f92jwln2xp1a3y20cla.nar.xz
+Compression: xz
+FileHash: sha256:0m2kmpv6p87bsw3ypw79qxa9gql02w1c0f92jwln2xp1a3y20cla
+FileSize: 94232
+NarHash: sha256:022nsh0g7h8yppxydm6g7jajrz6ziz5vh3pg6kbvqiz15xfkrxrk
+NarSize: 298344
+References: czx7cscpnqqmc9nwmbpnv2zcvck64mmf-bash-5.3p20 h4yxkzixlqr2r8dq9na0yzqfcj8z8zv5-libretro-fmsx-0-unstable-2026-09-26 nhphqkv18x8fpf3flz0bsm1h554pawn7-glibc-2.44-57 w3gjn3lyhpiraaxvg17xjy3cwnsn59d3-retroarch-bare-1.22.2
+Deriver: i848vli6vp8v9s6hg5ngl6fhzmk11iaj-libretro-fmsx-0-unstable-2026-09-26.drv
+Sig: korri-plugins-1:zRkyrT/TgZy1iMi01XeuflDHbO52FEyh9M1a5X/+BZVjE1UH2Ra5CzwwHcTOTYns8xWzEPdGkZGsPWq+3khkDw==

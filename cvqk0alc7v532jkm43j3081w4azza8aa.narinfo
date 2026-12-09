@@ -1,0 +1,10 @@
+StorePath: /nix/store/cvqk0alc7v532jkm43j3081w4azza8aa-libretro-snes9x2002-0-unstable-2026-09-21
+URL: https://github.com/korri-os/plugins/releases/download/build-c762bd22b60b-modifier-ids/14x11x1wlk5ps1ck9kg4k14wh6fwi5ifrz46jwr3rbffpm1mac0s.nar.xz
+Compression: xz
+FileHash: sha256:14x11x1wlk5ps1ck9kg4k14wh6fwi5ifrz46jwr3rbffpm1mac0s
+FileSize: 239624
+NarHash: sha256:090mw5xb4i7si5jw02vgsnrk0mw81q4mpm61bfy7r5f2mwy8fwa1
+NarSize: 954032
+References: cvqk0alc7v532jkm43j3081w4azza8aa-libretro-snes9x2002-0-unstable-2026-09-21 nnm9gdr70ihc6zc9298mzz8jpcgaciql-bash-5.3p20 pqyiidz5mi73wv5f91d48s9plcqyj5bz-glibc-2.44-57 v2mg01p24gdh147xarlng9533waqnq6a-retroarch-bare-1.22.2
+Deriver: g0vxkwciyrx52d99znr9w54xgh4rjx73-libretro-snes9x2002-0-unstable-2026-09-21.drv
+Sig: korri-plugins-1:CxuRzlRNo057d80hhENaxAiesM13TVMkdmXLq/XUkZC9ScijkNYlXknnXWP6V18EmMs5aPm2kTVFtJG2QtshAg==

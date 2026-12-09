@@ -1,0 +1,10 @@
+StorePath: /nix/store/jmxzway3j5rjp8ilrayb5xpk59s9xlm9-korri-viewer-corresponding-source-0.1.0
+URL: https://github.com/korri-os/plugins/releases/download/build-c762bd22b60b-modifier-ids/0ymb0d8y811dfjq43hv4kd7g8bk2l6zmcvx2fp92v1qiriib83xr.nar.xz
+Compression: xz
+FileHash: sha256:0ymb0d8y811dfjq43hv4kd7g8bk2l6zmcvx2fp92v1qiriib83xr
+FileSize: 31935332
+NarHash: sha256:0y80l3qirc96ic7nrwhzj0xnkvvfgssb4lq5jb398m0n893zy720
+NarSize: 31933688
+References: 
+Deriver: n9hlhmx9ms8dvbyziqi3vzymn2hgm0i6-korri-viewer-corresponding-source-0.1.0.drv
+Sig: korri-plugins-1:U148h4ugcrv4opt6Pwk5uNqwtuv5W4BO5Dur0wTe8lrxC7wbWeSbPc5IJ4KHtt+rI7ZKC+p39Zi6S5Qao5uYCQ==

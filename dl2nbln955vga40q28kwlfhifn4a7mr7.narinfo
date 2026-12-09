@@ -1,0 +1,10 @@
+StorePath: /nix/store/dl2nbln955vga40q28kwlfhifn4a7mr7-korri-plugin
+URL: https://github.com/korri-os/plugins/releases/download/build-c762bd22b60b-modifier-ids/0by0xcpd2wz1788vqz4qnj3p9f5i8kbcacaqkjfx7l1i448jlkv9.nar.xz
+Compression: xz
+FileHash: sha256:0by0xcpd2wz1788vqz4qnj3p9f5i8kbcacaqkjfx7l1i448jlkv9
+FileSize: 6032
+NarHash: sha256:1l1ik99xv8yvix7xyvg32n7any0v900l086ifnnl3xnkwskkdna8
+NarSize: 20664
+References: igvd34iv8bi72aa5694p4mwl6pljbavm-gamescope-3.16.31 zf6l2znz6r9360plg24bv47yiq8l3sya-gamescope-display-change
+Deriver: 4vnw85mb3qisa1nncp5zbz8na4ysa399-korri-plugin.drv
+Sig: korri-plugins-1:MGnsjepm/4lfpKJNV7HRJaxsu9giyrmL2PzpgDpKoVouV1kepNbzY5SlyeEMfW6jtUhQYFWC5Gyx9rTUzqM5Cg==

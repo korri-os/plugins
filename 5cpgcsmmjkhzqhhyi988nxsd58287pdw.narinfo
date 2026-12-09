@@ -1,0 +1,10 @@
+StorePath: /nix/store/5cpgcsmmjkhzqhhyi988nxsd58287pdw-korri-plugin
+URL: https://github.com/korri-os/plugins/releases/download/build-c762bd22b60b-modifier-ids/0wngw1h63hbd0dyk5a8kr4p8dpny8naanvji42rig7wyxmq7r3w0.nar.xz
+Compression: xz
+FileHash: sha256:0wngw1h63hbd0dyk5a8kr4p8dpny8naanvji42rig7wyxmq7r3w0
+FileSize: 13872
+NarHash: sha256:0f5yclij2f8m0d2km4cqwkp4nk966lijzmdqf79cww8plp7ziisf
+NarSize: 57208
+References: 40ivspybssmn1a9iv49i7vy8xy6gwj99-libretro-core-info-1.22.2 a8h2v5pxwvbv7x78c1qhjkx2k5smlcbz-retroarch-source-checked-settings-1.22.2 ayvyb2j2s2nn9qvf16mjxm936afnn02y-retroarch-bare-1.22.2 hzy2xmsdy53pgfdd9zqm6iygkkgl5zls-libretro-bsnes-mercury-performance-0-unstable-2026-09-04 sbp6xbds1dcrs41xqraip3yagvdw1fgp-korri-inputplumber-retroarch-autoconfig-1.22.0
+Deriver: 4wcwz70yq6aa7c8f9qhrcldqvzxxgz0j-korri-plugin.drv
+Sig: korri-plugins-1:z99fVPIp96Jn/Ju0YR//K1oKTZueKKT/OQGomBZRdJb3ag1dMuo7r2hxHBsIPhjpT8gBcIEew6JHp4WZNixsBw==

@@ -1,0 +1,10 @@
+StorePath: /nix/store/h5hmq9y7b3477nnlrbi09rl6crqw94pm-libretro-ppsspp-0-unstable-2026-10-14
+URL: https://github.com/korri-os/plugins/releases/download/build-c762bd22b60b-modifier-ids/1a634la6f6x0wp2nm08qy7lwk8y4b4fsm1nii799v2ydyawgfh4g.nar.xz
+Compression: xz
+FileHash: sha256:1a634la6f6x0wp2nm08qy7lwk8y4b4fsm1nii799v2ydyawgfh4g
+FileSize: 7113320
+NarHash: sha256:06ackr6bfcsiif8r22039mcw3zkdzcbbwgjlz3rabpy01c4shkd1
+NarSize: 24545784
+References: 3sjdz6k9glvhg4rnia05i0vs8l9i69vh-glu-9.0.3 a39q6mi176540h9gb3xmf1b107ms5l0c-snappy-1.2.2 cgkb2rrqpimj60nlgjx1pi73amr2pvs0-libglvnd-1.7.0 czx7cscpnqqmc9nwmbpnv2zcvck64mmf-bash-5.3p20 h5hmq9y7b3477nnlrbi09rl6crqw94pm-libretro-ppsspp-0-unstable-2026-10-14 nhphqkv18x8fpf3flz0bsm1h554pawn7-glibc-2.44-57 nhrkwapk0zzzmc8x1f2k24qpyz9gy5qb-gcc-16.2.0-lib nw9zbfc171gdsali7fcgl6rayfy5ykkx-zlib-1.3.2 w3gjn3lyhpiraaxvg17xjy3cwnsn59d3-retroarch-bare-1.22.2 w5nlxkarphx9xch327f9i816gl5azilz-libzip-1.11.4 z3zmyjnprxn412i0hsrbxdczwxjbam0p-libx11-1.8.13
+Deriver: 4k6szixf34jyp0chlqair009ipxrjyzb-libretro-ppsspp-0-unstable-2026-10-14.drv
+Sig: korri-plugins-1:MHUb62YoE9kBpiGs/yClnxmlT8/bJv0PekB6ACG32E7kwMr47VwMMF9jRxIySBMSnn2+WmXDISPcxN5JuuAUCg==

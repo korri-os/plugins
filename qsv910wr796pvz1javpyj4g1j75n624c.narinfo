@@ -1,0 +1,10 @@
+StorePath: /nix/store/qsv910wr796pvz1javpyj4g1j75n624c-libretro-lowresnx-0-unstable-2026-09-30
+URL: https://github.com/korri-os/plugins/releases/download/build-c762bd22b60b-modifier-ids/17rxasi8ggafmz29k6zvmblb07rbzydhm2ayhl6wdqzk75rjskrd.nar.xz
+Compression: xz
+FileHash: sha256:17rxasi8ggafmz29k6zvmblb07rbzydhm2ayhl6wdqzk75rjskrd
+FileSize: 80408
+NarHash: sha256:0v8wwwq8kz0hsa6asgzlyfqbl1jww0x9ky1r94z126pmm35nlfxk
+NarSize: 263560
+References: pqyiidz5mi73wv5f91d48s9plcqyj5bz-glibc-2.44-57
+Deriver: 1i8im8kws2l8y2803qgf6q511129blka-libretro-lowresnx-0-unstable-2026-09-30.drv
+Sig: korri-plugins-1:cbbBsAA0k4KN/42LF4Uy930b3eb3mOxb0AZHx2hmJC8VGmauNyQMeKEVB8y4hVaeqTEoAkIAD2qLsJv5h5usBw==

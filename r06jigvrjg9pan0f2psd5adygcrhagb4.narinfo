@@ -1,0 +1,10 @@
+StorePath: /nix/store/r06jigvrjg9pan0f2psd5adygcrhagb4-korri-plugin
+URL: https://github.com/korri-os/plugins/releases/download/build-c762bd22b60b-modifier-ids/0zs54cp665qf7m4wrwr4d52sdcg6dpbxxz61qqm18kjnyvy7sppf.nar.xz
+Compression: xz
+FileHash: sha256:0zs54cp665qf7m4wrwr4d52sdcg6dpbxxz61qqm18kjnyvy7sppf
+FileSize: 13680
+NarHash: sha256:06k1cgj7skn5p62ac6v800xnx43cvlh3ncs25v7y4bn2q3m298jz
+NarSize: 56624
+References: 40ivspybssmn1a9iv49i7vy8xy6gwj99-libretro-core-info-1.22.2 a8h2v5pxwvbv7x78c1qhjkx2k5smlcbz-retroarch-source-checked-settings-1.22.2 ayvyb2j2s2nn9qvf16mjxm936afnn02y-retroarch-bare-1.22.2 sbp6xbds1dcrs41xqraip3yagvdw1fgp-korri-inputplumber-retroarch-autoconfig-1.22.0 yqm42h4nr8fbhby7g7g61374xwsqy1a1-libretro-opera-0-unstable-2026-08-21
+Deriver: gbw96i7dvnamiwkk9zvdc5yannkhkmpk-korri-plugin.drv
+Sig: korri-plugins-1:ETgc7XIKc8aQiB9nWRdMKnwbL5TrgHpex35ofYaMBKSQm126wM2FfhXTqCUqzcnoxCgQga18WDUT5+nG7NGtAg==

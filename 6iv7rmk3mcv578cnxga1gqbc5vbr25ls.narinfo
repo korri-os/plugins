@@ -1,0 +1,10 @@
+StorePath: /nix/store/6iv7rmk3mcv578cnxga1gqbc5vbr25ls-libretro-wasm4-2.7.1
+URL: https://github.com/korri-os/plugins/releases/download/build-c762bd22b60b-modifier-ids/1x7gqcins52bapn69i8whhggnvspz95jmdqgydrl0c6c6pyry59s.nar.xz
+Compression: xz
+FileHash: sha256:1x7gqcins52bapn69i8whhggnvspz95jmdqgydrl0c6c6pyry59s
+FileSize: 99136
+NarHash: sha256:0yg5znrpmy4zf7qqifsyf8by9v3hdzg6f570smgcybvv2s33h25p
+NarSize: 417376
+References: pqyiidz5mi73wv5f91d48s9plcqyj5bz-glibc-2.44-57
+Deriver: qp8kj3nrf8cs3ps9wk3vx8pf1dci1il6-libretro-wasm4-2.7.1.drv
+Sig: korri-plugins-1:UXKSu6vUDyWTgiKtuf8KSrAkU90uon1tfcJ/Zj44MFBx5lE4/SruUkg6TeBGGxlFRGiweBsl4rrv6LHuntAgCw==
