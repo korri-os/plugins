@@ -1,0 +1,10 @@
+StorePath: /nix/store/szmn3rjsl03szqm05gc7hd0f72sxiidp-korri-plugin
+URL: https://github.com/korri-os/plugins/releases/download/build-571a748c6501-steamgriddb-language/06n8b3c0wnf7p95ggkjjgpnza6mld15wm9zwyav7mxar3grhq1f8.nar.xz
+Compression: xz
+FileHash: sha256:06n8b3c0wnf7p95ggkjjgpnza6mld15wm9zwyav7mxar3grhq1f8
+FileSize: 6396
+NarHash: sha256:1aw9nh7nn2bp58h38kg750agc74imkj8gkacsjccynl6ynq96xm7
+NarSize: 18640
+References: 
+Deriver: bs34r33d4xdsrrrq5gh0q5590093a8pz-korri-plugin.drv
+Sig: korri-plugins-1:Eqqp+Z+mRw0wH5pna+sx+obtc7ahkmZGFLSTN8UBNsVErQmSp4RjtwYQYYRM2DkpxPzAJ9+micf8RStYbZOFBg==
