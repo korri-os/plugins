@@ -95,18 +95,18 @@
     "korri-listening": {
       "flake": false,
       "locked": {
-        "lastModified": 1796785667,
-        "narHash": "sha256-7DXSr4lCuVpJqFcQB/y8bEsUUpOSVlF2XcpbQIoToj4=",
-        "ref": "listening-slice-1",
-        "rev": "2016f939e34afa769b058b4b4e3b3f2675da5dfa",
-        "revCount": 4412,
-        "type": "git",
-        "url": "file:///home/simonwjackson/code/sandbox/korri"
+        "lastModified": 1796850438,
+        "narHash": "sha256-sddt/v5UGodkqumU52XFPS+pTK4DqZ3lipTn0Gq8ioA=",
+        "owner": "korri-os",
+        "repo": "korri",
+        "rev": "0eee9aa4eb62c8d7dd43cddd643921b4813f1ddf",
+        "type": "github"
       },
       "original": {
-        "ref": "listening-slice-1",
-        "type": "git",
-        "url": "file:///home/simonwjackson/code/sandbox/korri"
+        "owner": "korri-os",
+        "repo": "korri",
+        "rev": "0eee9aa4eb62c8d7dd43cddd643921b4813f1ddf",
+        "type": "github"
       }
     },
     "nixpkgs": {

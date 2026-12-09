@@ -94,30 +94,14 @@ ssh simon@aka 'cd korri-player-bench && PLAYER=/nix/store/…/bin/korri-player b
 `package.nix` takes it from `nix/default.nix`'s `korri-listening` argument,
 and `bench/sync.sh` from a Korri checkout.
 
-## When Korri lands
+## Korri's treaty
 
-DEV state on this branch: the flake input `korri-listening` is
-`git+file:///home/simonwjackson/code/sandbox/korri?ref=listening-slice-1`, a
-local path locked in `flake.lock` (rev 2016f939e), and a second, unreviewed
-Korri input beside the reviewed Core input `korri`. It is the only build
-input with a local path; it builds only on the workstation that holds that
-checkout. (`bench/run.sh` names aka's bench folder and `bench/sync.sh`
-defaults to a local Korri checkout; both are bench tools, not build inputs.)
-
-`nix/default.nix` declares `korri-listening ? korri`, so the switch is one
-commit that touches only `flake.nix` and `flake.lock`:
-
-1. In `flake.nix`, set `korri.url` to the reviewed Korri revision that
-   contains `contracts/player` (the landed listening work). This moves Core
-   for every plugin in this repository, as any `korri` bump does.
-2. In `flake.nix`, delete the `korri-listening = { … };` input block (with
-   its comment), and delete `korri-listening` from the output arguments and
-   from both `inherit` lists (three lines).
-3. `nix flake lock` (it drops the `korri-listening` node and locks the new
-   `korri`).
-4. Check: `nix build .#korri-player` builds, and
-   `jq '.nodes | map(select(.locked.type? == "git" and (.locked.url | startswith("file:"))))' flake.lock`
-   prints `[]`.
+The flake input `korri-listening` is Korri at the landed listening commit
+(`github:korri-os/korri/0eee9aa4e…`), the first that holds `contracts/player`.
+The reviewed Core input `korri` stays where it is. The next Core bump past that
+commit deletes `korri-listening` (its block in `flake.nix`, its three uses
+there) and runs `nix flake lock`; `nix/default.nix` declares
+`korri-listening ? korri`, so nothing else changes.
 
 Nothing else changes: `package.nix`, `plugins/player/plugin.ts` and the
 crate are the same. Set `KORRI_PLAYER_TRACE=1` to log what

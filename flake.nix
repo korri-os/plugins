@@ -21,12 +21,12 @@
       url = "path:./plugins/steam/engine-host/map";
       flake = false;
     };
-    # DEV, unreviewed: Korri's player treaty (contracts/player, ADR 0112)
-    # from the unlanded listening branch. When Korri lands it, delete this
-    # input and its three uses below (services/korri-player/README.md,
-    # "When Korri lands"); nix/default.nix then takes the treaty from `korri`.
+    # Korri's player treaty (contracts/player, ADR 0112) at the landed
+    # listening commit. The next Core (`korri`) bump past it deletes this
+    # input and its three uses below; nix/default.nix then takes the treaty
+    # from `korri` (services/korri-player/README.md, "Korri's treaty").
     korri-listening = {
-      url = "git+file:///home/simonwjackson/code/sandbox/korri?ref=listening-slice-1";
+      url = "github:korri-os/korri/0eee9aa4eb62c8d7dd43cddd643921b4813f1ddf";
       flake = false;
     };
   };
