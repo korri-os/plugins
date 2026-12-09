@@ -9,7 +9,7 @@
 export const name = "player"
 export const title = "Player"
 export const description =
-  "Plays podcast episodes for listening through its own PipeWire stream, without a gap between items."
+  "Plays tracks and podcast episodes for listening through its own PipeWire stream, without a gap between items."
 
 export const programs = {
   player: {

@@ -2,6 +2,7 @@
 //! item in the same pipeline as the current one, so a next item that fails
 //! (a 404, a text file, a host that does not answer) would stop the current
 //! one too. The probe opens the item in a pipeline of its own.
+use crate::item::Item;
 use gstreamer as gst;
 use gstreamer_pbutils as pbutils;
 use std::time::Duration;
@@ -17,15 +18,17 @@ pub struct Failure {
 }
 
 /// Opens `url` and checks that it has an audio stream. Blocks.
-pub fn probe(url: &str) -> Result<(), Failure> {
+pub fn probe(item: &Item) -> Result<(), Failure> {
     let timeout = gst::ClockTime::from_nseconds(TIMEOUT.as_nanos() as u64);
     let discoverer = pbutils::Discoverer::new(timeout).map_err(|e| Failure {
         kind: "core",
         message: e.to_string(),
     })?;
-    let info = discoverer.discover_uri(url).map_err(|e| Failure {
+    let policy = item.clone();
+    discoverer.connect_source_setup(move |_, source| policy.configure(source));
+    let info = discoverer.discover_uri(&item.url).map_err(|e| Failure {
         kind: crate::engine::error_kind(&e),
-        message: e.to_string(),
+        message: "cannot open next stream".into(),
     })?;
     match info.result() {
         pbutils::DiscovererResult::Ok => {}

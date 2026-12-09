@@ -26,7 +26,7 @@
     # input and its three uses below; nix/default.nix then takes the treaty
     # from `korri` (services/korri-player/README.md, "Korri's treaty").
     korri-listening = {
-      url = "github:korri-os/korri/0eee9aa4eb62c8d7dd43cddd643921b4813f1ddf";
+      url = "github:korri-os/korri/87b4d7c880c40b5f5aa42b38cc2b4bd699b84931";
       flake = false;
     };
   };

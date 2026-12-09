@@ -95,17 +95,17 @@
     "korri-listening": {
       "flake": false,
       "locked": {
-        "lastModified": 1796850438,
-        "narHash": "sha256-sddt/v5UGodkqumU52XFPS+pTK4DqZ3lipTn0Gq8ioA=",
+        "lastModified": 1796856892,
+        "narHash": "sha256-vJXtYRQtxZ6WJi9P3Mo2YRF9ARDTuzyh7Z81dQ7zPtA=",
         "owner": "korri-os",
         "repo": "korri",
-        "rev": "0eee9aa4eb62c8d7dd43cddd643921b4813f1ddf",
+        "rev": "87b4d7c880c40b5f5aa42b38cc2b4bd699b84931",
         "type": "github"
       },
       "original": {
         "owner": "korri-os",
         "repo": "korri",
-        "rev": "0eee9aa4eb62c8d7dd43cddd643921b4813f1ddf",
+        "rev": "87b4d7c880c40b5f5aa42b38cc2b4bd699b84931",
         "type": "github"
       }
     },

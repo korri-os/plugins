@@ -107,8 +107,8 @@ fn read_commands(
                 protocol_error(events, "a command line is too long".into());
                 false
             }
-            Err(DecodeError::Invalid(e)) => {
-                protocol_error(events, format!("bad command: {e}"));
+            Err(DecodeError::Invalid(_)) => {
+                protocol_error(events, "invalid player command".into());
                 false
             }
         };

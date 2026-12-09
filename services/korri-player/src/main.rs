@@ -7,6 +7,7 @@
 //! `korri-player-treaty`. It starts paused, with its PipeWire stream already
 //! made, so korrid can set the music level before the first sound.
 mod engine;
+mod item;
 mod link;
 mod output;
 mod probe;
@@ -33,7 +34,12 @@ fn main() -> ExitCode {
 }
 
 fn run(socket: &str) -> Result<(), String> {
+    // souphttpsrc logs extra-headers at DEBUG, and pipeline graphs include
+    // element properties. Neither diagnostic is safe in a credential holder.
+    std::env::remove_var("GST_DEBUG_DUMP_DOT_DIR");
+    std::env::remove_var("GST_DEBUG");
     gst::init().map_err(|e| format!("GStreamer: {e}"))?;
+    gst::log::set_active(false);
     let (inbox, messages) = mpsc::channel::<engine::Msg>();
 
     let (heard_tx, heard_rx) = mpsc::channel();

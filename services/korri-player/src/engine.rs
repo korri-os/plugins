@@ -6,6 +6,7 @@
 //! streaming thread, shares state with it (`Handoff`). The engine never holds
 //! that lock across a playbin call: a state change can wait for a streaming
 //! thread that waits for the lock.
+use crate::item::{Item, SourceSetup};
 use crate::output::Output;
 use crate::probe;
 use crate::ring::Heard;
@@ -27,12 +28,6 @@ pub enum Msg {
     Tick,
 }
 
-#[derive(Clone, Debug)]
-pub struct Item {
-    pub id: String,
-    pub url: String,
-}
-
 /// What `about-to-finish` and the engine share.
 #[derive(Default)]
 struct Handoff {
@@ -47,6 +42,7 @@ struct Handoff {
 
 pub struct Engine {
     playbin: gst::Element,
+    setup: SourceSetup,
     output: Output,
     events: mpsc::Sender<Event>,
     inbox: mpsc::Sender<Msg>,
@@ -97,10 +93,12 @@ impl Engine {
             .map_err(|e| format!("playbin: {e}"))?;
         playbin.set_property_from_str("flags", "audio+buffering");
         playbin.set_property("audio-sink", &audio_sink);
+        let setup = SourceSetup::install(&playbin);
         let handoff = Arc::new(Mutex::new(Handoff::default()));
         {
             let handoff = handoff.clone();
             let ring = output.ring.clone();
+            let setup = setup.clone();
             playbin.connect("about-to-finish", false, move |args| {
                 let playbin = args[0].get::<gst::Element>().ok()?;
                 let mut h = handoff.lock().unwrap();
@@ -108,7 +106,7 @@ impl Engine {
                     Some(next) => {
                         eprintln!("korri-player: about-to-finish: hand {}", next.id);
                         ring.lock().unwrap().hand(&next.id, true);
-                        playbin.set_property("uri", &next.url);
+                        setup.load(&playbin, &next);
                         h.queued = Some(next);
                     }
                     None => h.missed = true,
@@ -132,6 +130,7 @@ impl Engine {
         }
         Ok(Engine {
             playbin,
+            setup,
             output,
             events,
             inbox,
@@ -172,8 +171,8 @@ impl Engine {
 
     fn command(&mut self, command: Command) {
         match command {
-            Command::LoadCurrent { id, url } => self.load_current(Item { id, url }),
-            Command::LoadNext { id, url } => self.load_next(Item { id, url }),
+            Command::LoadCurrent { id, url, headers } => self.load(true, Item { id, url, headers: headers.unwrap_or_default() }),
+            Command::LoadNext { id, url, headers } => self.load(false, Item { id, url, headers: headers.unwrap_or_default() }),
             Command::Play => {
                 self.want_playing = true;
                 self.output.set_active(true);
@@ -184,6 +183,16 @@ impl Engine {
             }
             Command::Seek { pos } => self.seek(pos),
             Command::Quit => {}
+        }
+    }
+
+    fn load(&mut self, current: bool, item: Item) {
+        if !item.valid() {
+            self.emit(Event::Error { id: Some(item.id), kind: "protocol".into(), message: "invalid HTTP load".into() });
+        } else if current {
+            self.load_current(item);
+        } else {
+            self.load_next(item);
         }
     }
 
@@ -200,7 +209,7 @@ impl Engine {
         self.upstream_eos = false;
         self.buffering = false;
         self.durations.clear();
-        self.playbin.set_property("uri", &item.url);
+        self.setup.load(&self.playbin, &item);
         let id = item.id.clone();
         self.current = Some(item);
         // The pipeline runs while the player is paused: it fills the ring,
@@ -227,7 +236,7 @@ impl Engine {
         let spawned = std::thread::Builder::new()
             .name("probe".into())
             .spawn(move || {
-                let outcome = probe::probe(&item.url);
+                let outcome = probe::probe(&item);
                 let _ = inbox.send(Msg::Probed {
                     token,
                     item,
@@ -273,7 +282,7 @@ impl Engine {
         self.output.ring.lock().unwrap().hand(&item.id, true);
         h.queued = Some(item.clone());
         drop(h);
-        self.playbin.set_property("uri", &item.url);
+        self.setup.load(&self.playbin, &item);
     }
 
     fn seek(&mut self, pos: f64) {
@@ -290,12 +299,12 @@ impl Engine {
         self.handoff.lock().unwrap().missed = false;
         let target = gst::ClockTime::from_nseconds((pos * 1e9) as u64);
         let flags = gst::SeekFlags::FLUSH | gst::SeekFlags::ACCURATE;
-        if let Err(e) = self.playbin.seek_simple(flags, target) {
+        if self.playbin.seek_simple(flags, target).is_err() {
             let id = self.current.as_ref().map(|c| c.id.clone());
             self.emit(Event::Error {
                 id,
                 kind: "seek".into(),
-                message: e.to_string(),
+                message: "seek failed".into(),
             });
         }
     }
@@ -354,11 +363,9 @@ impl Engine {
             M::Eos(_) => self.upstream_eos = true,
             M::Buffering(b) => self.on_buffering(b.percent()),
             M::Error(e) => {
-                let detail = e.debug().map(|d| d.to_string()).unwrap_or_default();
-                eprintln!("korri-player: error: {} {detail}", e.error());
-                self.on_error(error_kind(&e.error()), e.error().to_string());
+                let kind = error_kind(&e.error());
+                self.on_error(kind, "cannot play this stream".into());
             }
-            M::Warning(w) => eprintln!("korri-player: warning: {}", w.error()),
             _ => {}
         }
     }
