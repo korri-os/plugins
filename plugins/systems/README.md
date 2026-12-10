@@ -13,38 +13,48 @@ discovery found no new games in a `ps4` folder.
 ## What it declares
 
 Each record is copied unchanged from the per-game plugins that declared it
-(korri-plugins-private `main` at `1ef9dfb`). korrid unions the extensions,
-evidence and header rules of every enabled plugin that declares the same
-system, and takes the title of the first declaring plugin in plugin id
-order (Korri `services/korrid/SCRIPTING.md`). So a device that still has
-those plugins matches the same files as before.
+(korri-plugins-private `main` at `1ef9dfb`; `2ship` from its installed copy
+on aka). korrid unions the extensions, evidence and header rules of every
+enabled plugin that declares the same system, and takes the title of the
+first declaring plugin in plugin id order (Korri
+`services/korrid/SCRIPTING.md`). So a device that still has those plugins
+matches the same files as before.
 
 | System | Title | Extensions | Copied from |
 | --- | --- | --- | --- |
+| `gba` | Game Boy Advance | `gba`, `agb`; logo byte evidence at offset 4 | `@simonwjackson:ffta-recomp` (`wario-land-4` declares the same) |
+| `n64` | Nintendo 64 | `n64`, `z64`, `v64` | `@simonwjackson:2ship` |
+| `nes` | Nintendo Entertainment System | `nes` | `@simonwjackson:vegas-dream` |
+| `snes` | Super Nintendo | `sfc`, `smc` | `@simonwjackson:actraiser` |
 | `ps2` | PlayStation 2 | `iso` | `@simonwjackson:ico` |
 | `ps4` | PlayStation 4 | `bin`, `elf` | `@simonwjackson:sotc`, `bloodborne`, `gr2`, `grr`, `lbp3`, `tlg` (`bin`); `@simonwjackson:uncharted` (`bin`, `elf`) |
 | `xbox-360` | Xbox 360 | `iso`, `xex` | `@simonwjackson:skate-3`, `fable-ii-recomp`, `the-simpsons-game` (`iso`); `@simonwjackson:nocturne` (`xex`) |
 
-None of these declarations has layouts, evidence, headers or `externalIds`,
-so this plugin has none.
+None of these declarations has layouts, name evidence, headers or
+`externalIds`, so this plugin has none.
+
+### Systems a public runner also declares
+
+A system exists on a device whether or not a runner for it is installed.
+aka has no libretro core for `gba`, `nes` or `ps2`: when their per-game
+plugins were disabled, korrid showed "system unavailable" for their library
+folders. So this plugin also declares `gba`, `n64`, `nes` and `snes`.
+
+On a device that also has a libretro core for one of them, matching does
+not change. Each record here is a subset of libretro's
+(`plugins/libretro/systems.nix`), with the same title: `gba` is identical,
+and libretro adds to the others (`n64`: `ndd`; `nes`: byte evidence and a
+header rule; `snes`: more extensions and a copier header rule). The union
+is libretro's record, whichever plugin id comes first. `plugin.test.ts`
+checks this.
 
 `ps2` is also declared by the public PS2 runners `@korri:pcsx2` and
-`@korri:play` (`plugins/libretro/systems.nix`: `ciso`, `cue`, `chd`). They
-lack `iso`, so this plugin adds only `iso`. On a device with one of those
-runners, a `ps2` folder now also matches `.iso` files. This is intended: an
-`.iso` in a `ps2` folder is a PS2 game.
+`@korri:play` (`ciso`, `cue`, `chd`). They lack `iso`, so this plugin adds
+only `iso`. On a device with one of those runners, a `ps2` folder now also
+matches `.iso` files. This is intended: an `.iso` in a `ps2` folder is a
+PS2 game.
 
 ## What it leaves out
-
-Systems that a public plugin already declares, where the per-game
-declaration adds nothing the public one lacks:
-
-| System | Per-game plugin | Public declaration that covers it |
-| --- | --- | --- |
-| `gba` | `@simonwjackson:ffta-recomp`, `wario-land-4` (`gba`, `agb`, logo evidence) | libretro `systems.nix` (identical) |
-| `nes` | `@simonwjackson:vegas-dream` (`nes`) | libretro `systems.nix` (`nes` and more) |
-| `snes` | `@simonwjackson:actraiser` (`sfc`, `smc`) | libretro `systems.nix` (`sfc`, `smc` and more) |
-| `n64` | `@simonwjackson:2ship` (`n64`, `z64`, `v64`; on aka, source only in the archived public history) | libretro `systems.nix` (`z64`, `n64`, `v64`, `ndd`) |
 
 Systems that public plugins declare and no per-game plugin does (for
 example `switch` by `@korri:eden`, `wiiu` by `@korri:cemu`, `gamecube` and
@@ -59,8 +69,10 @@ declaration to copy.
 `nix build .#checks.<system>.korri-systems-plugin` (`check.nix`):
 korrid admits the folder under `@korri` (`korrid-dev-declaration`, the
 first step of `korri-plugin-dev`), `plugin.ts` type-checks, and
-`plugin.test.ts` asserts that the declaration is the one above and that it
-adds to a public system only extensions the public declaration lacks.
+`plugin.test.ts` asserts that the declaration is the one above, that a
+device with libretro's `gba`, `n64`, `nes` or `snes` matches the same files
+with this plugin as without it, and that `ps2` gains only extensions the
+public declaration lacks.
 
 ## Install
 

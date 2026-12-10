@@ -60,7 +60,7 @@ does not update device images or grant permission approval. See
 Plugin folders without a flake output (Korri ADR 0107), installed with
 `korri-plugin-dev --install @korri`: `plugins/native` (`@korri:native`),
 `plugins/player` (`@korri:player`) and `plugins/systems` (`@korri:systems`,
-the systems that only single-game plugins declared, Korri issue #690; the
+the systems that single-game plugins declared, Korri issue #690; the
 next catalog publish should include it, see
 [its README](plugins/systems/README.md)).
 
