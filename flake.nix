@@ -2,7 +2,7 @@
   description = "Korri plugin packages and release preparation";
 
   inputs = {
-    korri.url = "github:korri-os/korri/619455d8ce5e58ec6147d252b58e42f0f689ac2f";
+    korri.url = "github:korri-os/korri/c9b080747f787f9854d7fa39df8f98d8b27ffb6c";
     nixpkgs-eden.url = "github:NixOS/nixpkgs/02c087f3fe673c9e317f206a627cb6b910336dbe";
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     # Temporary: the previous nixpkgs lock, held for the plugins that cannot
@@ -21,14 +21,6 @@
       url = "path:./plugins/steam/engine-host/map";
       flake = false;
     };
-    # Korri's player treaty with per-load headers (contracts/player, ADR 0114).
-    # Use the owner's reviewed slice-2 treaty pin. The next Core (`korri`) bump past it deletes this
-    # input and its three uses below; nix/default.nix then takes the treaty
-    # from `korri` (services/korri-player/README.md, "Korri's treaty").
-    korri-listening = {
-      url = "github:korri-os/korri/a778e226f74731a813d0af6dda953a21c626765d";
-      flake = false;
-    };
   };
 
   # Index only. Publisher owns its package set; Core supplies the build interface.
@@ -40,7 +32,6 @@
       nixpkgs-eden,
       flake-utils,
       steam-engine-map,
-      korri-listening,
       ...
     }:
     (import ./nix {
@@ -51,7 +42,6 @@
         nixpkgs-eden
         flake-utils
         steam-engine-map
-        korri-listening
         ;
     })
     // {
@@ -63,7 +53,6 @@
           nixpkgs-eden
           flake-utils
           steam-engine-map
-          korri-listening
           ;
         gitConfigFile = "/run/korri-github-source-auth/gitconfig";
       };

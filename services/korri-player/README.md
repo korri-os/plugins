@@ -103,15 +103,14 @@ ssh simon@aka 'cd korri-player-bench && PLAYER=/nix/store/…/bin/korri-player b
 ```
 
 `treaty/` is a copy of Korri's `contracts/player` and is not committed:
-`package.nix` takes it from `nix/default.nix`'s `korri-listening` argument,
-and `bench/sync.sh` from a Korri checkout.
+`package.nix` takes it from the Core input (`korri`), and `bench/sync.sh`
+from a Korri checkout.
 
 ## Korri's treaty
 
-The `korri-listening` input pins `github:korri-os/korri/87b4d7c88…` (the
-slice 2 treaty branch). Move the pin to the landed commit when integrating.
-The main Core input stays unchanged. Once that input includes ADR 0114,
-remove `korri-listening`; `nix/default.nix` defaults it to `korri`.
+The treaty comes from the Core input (`korri`), which includes ADR 0114.
+`nix/default.nix` still takes an optional `korri-listening` argument for a
+treaty from another Korri tree; the flake passes none.
 
 ## Per-item header bench (aka)
 
