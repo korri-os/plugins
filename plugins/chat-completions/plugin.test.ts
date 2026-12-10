@@ -1,0 +1,44 @@
+// Offline checks of @korri:chat-completions (check.nix). No request leaves
+// the machine: the handler only builds a request and reads a response.
+import { describe, expect, test } from "bun:test"
+import * as plugin from "./plugin"
+import { ask } from "./chat"
+
+const reply = (status: number, text: string) => ({ status, ok: status >= 200 && status < 300, text })
+
+describe("ai.ask", () => {
+  test("a question becomes one Chat Completions POST to the address", () => {
+    const turn = ask({ question: "What is 2 + 2?", responses: [] })
+    if (typeof turn === "string") throw new Error("expected a request")
+    expect(turn._tag).toBe("HttpRequests")
+    expect(turn.requests).toHaveLength(1)
+    const [request] = turn.requests
+    expect(request.url).toBe("https://api.openai.com/v1/chat/completions")
+    expect(request.method).toBe("POST")
+    expect(request.headers).toEqual({ "content-type": "application/json" })
+    expect(Object.keys(request.headers)).not.toContain("authorization")
+    expect(JSON.parse(request.body)).toEqual({
+      model: "gpt-4o-mini",
+      messages: [{ role: "user", content: "What is 2 + 2?" }],
+    })
+  })
+
+  test("the answer is the first choice's message content", () => {
+    const text = JSON.stringify({ choices: [{ index: 0, message: { role: "assistant", content: "Four." } }] })
+    expect(ask({ question: "q", responses: [reply(200, text)] })).toBe("Four.")
+  })
+
+  test("a failed or unreadable answer throws without its text", () => {
+    expect(() => ask({ question: "q", responses: [reply(401, "secret echo")] })).toThrow(
+      "chat completions answered HTTP 401",
+    )
+    expect(() => ask({ question: "q", responses: [reply(200, "not json")] })).toThrow("not JSON")
+    expect(() => ask({ question: "q", responses: [reply(200, "{}")] })).toThrow("no message content")
+  })
+
+  test("the key goes to the address's host alone", () => {
+    expect(plugin.hosts).toEqual(["api.openai.com"])
+    expect(plugin.credentialHost).toBe("api.openai.com")
+    expect(Object.keys(plugin.handlers)).toEqual(["ai.ask"])
+  })
+})

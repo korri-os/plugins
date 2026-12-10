@@ -485,6 +485,12 @@ flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
           program = sunshineProgram;
         };
         korri-github-cache = import ./github-cache-check.nix { inherit pkgs; };
+        # Core ADR 0121: the Chat Completions provider folder, admitted by
+        # korrid and run offline.
+        korri-chat-completions-plugin = import ../plugins/chat-completions/check.nix {
+          inherit pkgs;
+          inherit (korri.packages.${system}.korrid) devDeclaration;
+        };
         # Korri issue #690: the systems-only plugin folder, admitted by korrid.
         korri-systems-plugin = import ../plugins/systems/check.nix {
           inherit pkgs;
