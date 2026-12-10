@@ -1,38 +1,50 @@
-{ pkgs, tailscale }:
+{
+  pkgs,
+  tailscale,
+  devDeclaration,
+}:
 pkgs.runCommand "korri-tailscale-package-check" { nativeBuildInputs = [ pkgs.jq ]; } ''
-  manifest=${tailscale}/manifest.json
-  jq -e '
-    .publisher == {"namespace": "@korri"} and
-    .ports == {"allowedUDPPorts": [41641]} and
-    (has("requires") | not) and
-    (.services | keys) == ["tailscaled"] and
-    (.files | keys) == ["korri-tailscale-account", "tailscale", "tailscaled"]
-  ' "$manifest"
-  cli=$(jq -r .files.tailscale "$manifest")
-  daemon=$(jq -r .files.tailscaled "$manifest")
-  test "$cli" = ${pkgs.tailscale}/bin/tailscale
-  test "$daemon" = ${pkgs.tailscale}/bin/tailscaled
+  # The `tailscale` program of the plugin folder (Core ADR 0107, 0117).
+  program=${tailscale}
+  source=${../plugins/tailscale}
+  # korrid admits the folder as it does on a device.
+  id=$(${pkgs.lib.getExe devDeclaration} --namespace @korri ${
+    pkgs.lib.fileset.toSource {
+      root = ../plugins/tailscale;
+      fileset = ../plugins/tailscale/plugin.ts;
+    }
+  } plugin.ts)
+  test "$id" = "@korri:tailscale"
+  cli=$program/bin/tailscale
+  daemon=$program/bin/tailscaled
+  test "$(readlink "$cli")" = ${pkgs.tailscale}/bin/tailscale
+  test "$(readlink "$daemon")" = ${pkgs.tailscale}/bin/tailscaled
   test -x "$cli"
   test -x "$daemon"
-  account=$(jq -r '.files["korri-tailscale-account"]' "$manifest")
+  account=$program/bin/korri-tailscale-account
   test -x "$account"
-  # plugin.ts declares the one account by its file keys (Core ADR 0089).
-  grep -Fx 'export const account = {' ${tailscale}/plugin.ts
-  grep -F 'program: "korri-tailscale-account"' ${tailscale}/plugin.ts
+  # plugin.ts declares the program's paths, its one service, its port and
+  # the one account (Core ADR 0089) by program path.
+  grep -F 'daemon: "bin/tailscaled",' $source/plugin.ts
+  grep -F 'unit: "lib/systemd/system/tailscaled.service",' $source/plugin.ts
+  grep -Fx 'export const services = ["tailscale/unit"]' $source/plugin.ts
+  grep -Fx 'export const ports = { allowedUDPPorts: [41641] }' $source/plugin.ts
+  grep -F 'program: "tailscale/account",' $source/plugin.ts
   # No Tailscale mark ships (README.md, "Logo").
-  ! grep -q 'logo:' ${tailscale}/plugin.ts
+  ! grep -q 'logo:' $source/plugin.ts
 
-  unit=$(jq -r .services.tailscaled "$manifest")
+  # The unit file runs as written, with the program's paths as tokens.
+  unit=$program/lib/systemd/system/tailscaled.service
   grep -Fx 'Type=notify' "$unit"
+  grep -Fx 'DynamicUser=yes' "$unit"
   grep -Fx 'DeviceAllow=/dev/net/tun rw' "$unit"
-  grep -Fx 'CapabilityBoundingSet=CAP_NET_ADMIN' "$unit"
-  grep -Fx 'CapabilityBoundingSet=CAP_NET_RAW' "$unit"
-  test "$(grep -c '^CapabilityBoundingSet=' "$unit")" = 2
-  grep -Fx 'ExecStart=${pkgs.tailscale}/bin/tailscaled --state=''${STATE_DIRECTORY}/tailscaled.state --socket=''${RUNTIME_DIRECTORY}/tailscaled.sock --port=41641' "$unit"
-  grep -Fx 'ExecStopPost=${pkgs.tailscale}/bin/tailscaled --cleanup' "$unit"
-  # The one admitted credential; the account host reads it (Core ADR 0034).
-  grep -Fx 'LoadCredential=authkey:tailscale-authkey' "$unit"
-  test "$(grep -c '^LoadCredential=' "$unit")" = 1
+  grep -Fx 'CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW' "$unit"
+  grep -Fx 'AmbientCapabilities=CAP_NET_ADMIN CAP_NET_RAW' "$unit"
+  grep -Fx 'ExecStart={program:tailscale/daemon} --state=''${STATE_DIRECTORY}/tailscaled.state --socket=''${RUNTIME_DIRECTORY}/tailscaled.sock --port=41641' "$unit"
+  grep -Fx 'ExecStopPost={program:tailscale/daemon} --cleanup' "$unit"
+  # The auth key is an encrypted systemd credential (Core ADR 0117).
+  grep -Fx 'LoadCredentialEncrypted=authkey:tailscale.authkey' "$unit"
+  ! grep -q '^LoadCredential=' "$unit"
 
   "$cli" version > cli-version
   "$daemon" --version > daemon-version

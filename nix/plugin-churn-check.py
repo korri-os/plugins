@@ -100,8 +100,13 @@ def evaluate(publisher, korri, system, selection):
     identity = 'package: { output = toString package; derivation = package.drvPath; }'
     packages = subprocess.run(
         command + [f'path:{publisher}#packages.{system}', '--apply', f'''p:
-          let names = (import {json.dumps(str(selection))} {{
-            plugins = builtins.mapAttrs (name: _: name) p;
+          # Core ADR 0117: SSH, Sunshine, Tailscale and the viewer are plugin
+          # folders, not outputs here; Core's images still seed their
+          # published archives, which this check does not build.
+          let names = builtins.filter (name: p ? ${{name}}) (import {json.dumps(str(selection))} {{
+            plugins = builtins.mapAttrs (name: _: name) p // builtins.listToAttrs (map
+              (name: {{ inherit name; value = name; }})
+              [ "korri-plugin-ssh" "korri-plugin-sunshine" "korri-plugin-tailscale" "korri-plugin-viewer" ]);
           }}).thor;
           in builtins.listToAttrs (map (name: {{
             inherit name; value = ({identity}) p.${{name}};
@@ -134,6 +139,15 @@ def evaluate(publisher, korri, system, selection):
     return {'packages': packages, 'checks': json.loads(checks.stdout),
             'declared_packages': declared, 'requires': requires,
             'plugin_outputs': json.loads(plugin_outputs.stdout)}
+
+
+def openssh_derivation(publisher, korri, system):
+    return json.loads(subprocess.check_output(
+        ['nix', 'eval', '--json', '--impure', '--no-write-lock-file',
+         '--option', 'eval-cache', 'false',
+         '--override-input', 'korri', f'path:{korri}',
+         f'path:{publisher}#packages.{system}.korri-ssh-program.openssh.drvPath'], text=True,
+    ))
 
 
 def host_free(publisher, korri, system, baseline):
@@ -240,7 +254,7 @@ def main():
         toolchain = root / 'toolchain-publisher'
         copy_source(publisher, toolchain)
         # The caller owns pkgs. Change real compiler flags only for OpenSSH,
-        # which plugins/ssh/plugin.nix consumes, not the whole native toolchain.
+        # which plugins/ssh/program.nix consumes, not the whole native toolchain.
         # withCFlags is the pinned nixpkgs stdenv adapter on both architectures.
         # Sunshine builds on this shared nixpkgs and its recipe refuses any base
         # derivation it has not approved. Its fetchSubmodules source reaches
@@ -273,7 +287,6 @@ def main():
             # same fetch graph, so only its drv changes.
             fetch_graph_plugins = {
                 'korri-plugin-gamescope', 'korri-plugin-solarus', 'korri-plugin-steam',
-                'korri-plugin-sunshine',
             } & set(baseline['packages'])
             cases = [
                 ('unrelated', publisher, unrelated, set(), set()),
@@ -285,7 +298,7 @@ def main():
                  {'korri-libretro-typecheck', 'korri-retroarch-settings'}),
                 ('retroarch', sources['retroarch'], korri, {'korri-plugin-retroarch'}, set()),
                 ('toolchain', toolchain, korri,
-                 with_dependents(runtime_plugins | fetch_graph_plugins | {'korri-plugin-ssh'}, baseline),
+                 with_dependents(runtime_plugins | fetch_graph_plugins, baseline),
                  {'korri-libretro-typecheck', 'korri-retroarch-settings'}),
             ]
             for case, publisher_source, korri_source, expected_packages, expected_checks in cases:
@@ -323,11 +336,9 @@ def main():
                     # and X tools, not the OpenSSH-backed GTK/SDL fetch graph.
                     expected_declared |= {key for key in baseline['declared_packages']
                                           if key.split(':')[0] in fetch_graph_plugins
-                                          and key not in {'korri-plugin-sunshine:sunshine',
-                                                          'korri-plugin-gamescope:display-change',
+                                          and key not in {'korri-plugin-gamescope:display-change',
                                                           'korri-plugin-steam:steam-legacycompat-unpack',
                                                           'korri-plugin-steam:steam-runtime-unpack'}}
-                    expected_declared.add('korri-plugin-ssh:openssh')
                 if declared_changes != expected_declared:
                     raise AssertionError(
                         f'{system} {case}: declared packages changed {sorted(declared_changes)}, '
@@ -344,9 +355,9 @@ def main():
                     for group in ('packages', 'checks', 'declared_packages')
                 }
                 expected_outputs = {
-                    'packages': {'korri-plugin-ssh'} if case == 'toolchain' else expected_packages,
+                    'packages': set() if case == 'toolchain' else expected_packages,
                     'checks': set() if case == 'toolchain' else expected_checks,
-                    'declared_packages': {'korri-plugin-ssh:openssh'} if case == 'toolchain' else expected_declared,
+                    'declared_packages': set() if case == 'toolchain' else expected_declared,
                 }
                 if output_changes != expected_outputs:
                     raise AssertionError(f'{system} {case}: outputs changed {output_changes}, expected {expected_outputs}')
@@ -362,9 +373,9 @@ def main():
                     'evaluation_seconds': round(time.monotonic() - case_start, 2),
                 }
                 if case == 'toolchain':
-                    key = 'korri-plugin-ssh:openssh'
-                    before, after = (derivations([state['declared_packages'][key]['derivation']])
-                                     for state in (baseline, result))
+                    # The SSH folder's program (Core ADR 0117) holds OpenSSH.
+                    before, after = (derivations([openssh_derivation(source, korri, system)])
+                                     for source in (publisher, publisher_source))
                     before_env, after_env = (next(iter(state.values()))['env'] for state in (before, after))
                     flag = '-fno-omit-frame-pointer'
                     if flag in before_env.get('NIX_CFLAGS_COMPILE', '').split() or flag not in after_env.get('NIX_CFLAGS_COMPILE', '').split():

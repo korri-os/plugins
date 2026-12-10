@@ -1,13 +1,20 @@
 [Unit]
 Description=Korri viewer client identity directory
+After=network.target
 
 [Service]
 Type=exec
 User=korri
 Group=korri
-ExecStartPre=+@coreutils@/bin/install -d -m 0700 -o korri -g korri /home/korri/.config/moonlight
-ExecStart=@coreutils@/bin/sleep infinity
+ExecStartPre=+{program:viewer/install} -d -m 0700 -o korri -g korri /home/korri/.config/moonlight
+ExecStart={program:viewer/sleep} infinity
 UMask=0077
+DynamicUser=no
+Restart=on-failure
+RestartSec=1
+TimeoutStartSec=30
+TimeoutStopSec=30
+KillMode=control-group
 NoNewPrivileges=true
 CapabilityBoundingSet=
 PrivateTmp=true

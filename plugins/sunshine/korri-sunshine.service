@@ -8,6 +8,7 @@ Wants=network-online.target
 [Service]
 Type=simple
 User=korri
+DynamicUser=no
 Group=korri-sunshine-input-seat
 SupplementaryGroups=video render uinput
 WorkingDirectory=/home/korri
@@ -20,8 +21,8 @@ Environment=KORRI_INPUT_SEAT_MIRROR_SOCKET=/run/korri-input-seat/sunshine-input-
 Environment=KORRI_INPUT_SEAT_RUNTIME_DIR=/run/korri-input-seat
 Sockets=korri-sunshine-certificate-control.socket
 # The group in Group= above can vanish at a host switch; recreate it first.
-ExecStartPre=+@setup@ ensure-group
-ExecStart=@runtime@
+ExecStartPre=+{program:sunshine/setup} ensure-group
+ExecStart={program:sunshine/runtime}
 Restart=on-failure
 RestartSec=5
 UMask=0077
@@ -29,6 +30,9 @@ UMask=0077
 LimitRTPRIO=5
 NoNewPrivileges=false
 CapabilityBoundingSet=CAP_SETPCAP CAP_SYS_ADMIN
+# Sunshine captures KMS frames: the capability must be ambient for the
+# unprivileged user (Korri ADR 0117: the unit says it, not a host drop-in).
+AmbientCapabilities=CAP_SETPCAP CAP_SYS_ADMIN
 PrivateTmp=false
 PrivatePIDs=false
 PrivateDevices=false
@@ -42,6 +46,13 @@ ProtectKernelLogs=true
 ProtectControlGroups=true
 RestrictSUIDSGID=true
 LockPersonality=true
+ProtectProc=invisible
+RestrictNamespaces=true
+RestrictRealtime=false
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+TimeoutStartSec=30
+TimeoutStopSec=30
+KillMode=control-group
 MemoryDenyWriteExecute=false
 SystemCallArchitectures=native
 ReadWritePaths=/home/korri/.config/sunshine /tmp

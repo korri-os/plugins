@@ -59,34 +59,19 @@ flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
     # ADR 0099: the Rust viewer is the only client. Its current published
     # picture paths are x86_64; unsupported ARM devices lose streaming.
     viewer = import "${korri}/clients/viewer" { inherit pkgs; };
-    viewerDefinition = import ../plugins/viewer/plugin.nix { inherit pkgs viewer; };
-    viewerPlugin = mkPlugin {
-      publisher.namespace = "@korri";
-      source = ../plugins/viewer;
-      plugin = _: viewerDefinition;
-    };
+    # Core ADR 0117: SSH, Sunshine, Tailscale and the viewer are plugin
+    # folders. Each names one program, built here; `korri-plugin-dev
+    # --install @korri plugins/<name>` resolves it for a device.
+    viewerProgram = import ../plugins/viewer/program.nix { inherit pkgs viewer; };
     hasViewer = pkgs.stdenv.hostPlatform.isx86_64;
-    sshPackage = mkPlugin {
-      publisher.namespace = "@korri";
-      source = ../plugins/ssh;
-      plugin = ../plugins/ssh/plugin.nix;
-    };
-    sunshineDefinition = import ../plugins/sunshine/plugin.nix {
+    sshProgram = import ../plugins/ssh/program.nix { inherit pkgs; };
+    sunshineProgram = import ../plugins/sunshine/program.nix {
       inherit pkgs;
       sunshinePackage = sunshine.pluginPackage;
     };
-    sunshinePlugin = mkPlugin {
-      publisher.namespace = "@korri";
-      source = ../plugins/sunshine;
-      plugin = _: sunshineDefinition;
-    };
-    # Publisher identity enters the immutable manifest before signing. Never
-    # rewrite a built package: mGBA already pins RetroArch's exact store path.
-    tailscalePackage = mkPlugin {
-      publisher.namespace = "@korri";
-      source = ../plugins/tailscale;
-      plugin = ../plugins/tailscale/plugin.nix;
-    };
+    tailscaleProgram = import ../plugins/tailscale/program.nix { inherit pkgs; };
+    # korrid admits a plugin folder as it does on a device.
+    devDeclaration = korri.packages.${system}.korrid.devDeclaration;
     retroarchDefinition = import ../plugins/retroarch/plugin.nix { inherit pkgs; };
     retroarchSource = pkgs.runCommand "korri-retroarch-source" { } ''
       mkdir -p "$out"
@@ -267,33 +252,7 @@ flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
         pkgs
         system
         korri
-        tailscalePackage
-        sshPackage
-        sunshinePlugin
-        hasViewer
-        viewerPlugin
         ;
-      # The same plugin with one byte of its treaty changed: korrid must
-      # refuse it without a fallback client.
-      viewerOtherContract = mkPlugin {
-        publisher.namespace = "@korri";
-        source = ../plugins/viewer;
-        plugin =
-          _:
-          viewerDefinition
-          // {
-            files = viewerDefinition.files // {
-              treaty = "${
-                pkgs.runCommand "korri-viewer-other-treaty" { } ''
-                  mkdir -p "$out/share"
-                  ${pkgs.python3}/bin/python3 -c 'import sys; data = bytearray(open(sys.argv[1], "rb").read()); data[0] ^= 1; open(sys.argv[2], "wb").write(data)' \
-                    ${viewerDefinition.files.treaty} "$out/share/viewer.ts"
-                ''
-              }/share/viewer.ts";
-            };
-          };
-      };
-      gameRuntime = libretro.packages.korri-plugin-mgba;
     };
     retroarchCheck = pkgs.writeShellApplication {
       name = "korri-retroarch-check";
@@ -351,10 +310,10 @@ flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
   in
   {
     packages = {
-      korri-plugin-tailscale = tailscalePackage;
+      korri-tailscale-program = tailscaleProgram;
       korri-plugin-retroarch = retroarchPackage;
-      korri-plugin-ssh = sshPackage;
-      korri-plugin-sunshine = sunshinePlugin;
+      korri-ssh-program = sshProgram;
+      korri-sunshine-program = sunshineProgram;
       korri-plugin-bitsybox = bitsyboxPlugin;
       bitsybox = bitsyboxPackage;
       korri-plugin-pyxel = pyxel.plugin;
@@ -401,7 +360,7 @@ flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
       korri-player = korriPlayer;
     }
     // pkgs.lib.optionalAttrs hasViewer {
-      korri-plugin-viewer = viewerPlugin;
+      korri-viewer-program = viewerProgram;
       korri-viewer = viewer.package;
     }
     # ADR 0083: korri-steam-host from the `steam-engine-map` input. aka, which
@@ -478,10 +437,8 @@ flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
       // integration.checks
       // pkgs.lib.optionalAttrs hasViewer {
         korri-viewer-plugin-native = import ../plugins/viewer/native-check.nix {
-          inherit pkgs korri;
-          plugin = viewerDefinition;
-          package = viewerPlugin;
-          hostPackage = korri.packages.${system}.korri-plugin-host;
+          inherit pkgs korri devDeclaration;
+          program = viewerProgram;
         };
         # Korri's checks of the binary, with the package set it ships with.
         korri-viewer-picture = viewer.pictureCheck;
@@ -519,9 +476,13 @@ flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
           };
         };
         korri-ssh-upstream = (import ../plugins/ssh/upstream.nix { inherit pkgs; }).report;
+        korri-ssh-folder = import ../plugins/ssh/check.nix {
+          inherit pkgs devDeclaration;
+          program = sshProgram;
+        };
         korri-sunshine-plugin-native = import ../plugins/sunshine/native-check.nix {
-          inherit pkgs;
-          plugin = sunshineDefinition;
+          inherit pkgs devDeclaration;
+          program = sunshineProgram;
         };
         korri-github-cache = import ./github-cache-check.nix { inherit pkgs; };
         # Korri issue #690: the systems-only plugin folder, admitted by korrid.
@@ -530,8 +491,8 @@ flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
           inherit (korri.packages.${system}.korrid) devDeclaration;
         };
         korri-tailscale-package = import ./tailscale-check.nix {
-          inherit pkgs;
-          tailscale = tailscalePackage;
+          inherit pkgs devDeclaration;
+          tailscale = tailscaleProgram;
         };
         korri-retroarch-package = import ./retroarch-check.nix {
           inherit pkgs;

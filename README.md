@@ -21,7 +21,7 @@ does not update device images or grant permission approval. See
 
 | Flake output (`packages.<system>`) | Plugin | Source |
 |---|---|---|
-| `korri-plugin-tailscale` | `@korri:tailscale` | `plugins/tailscale/` |
+| `korri-tailscale-program` | The `tailscale` program of the plugin folder `@korri:tailscale` (Korri ADR 0117) | `plugins/tailscale/` |
 | `korri-plugin-retroarch` | `@korri:retroarch` | `plugins/retroarch/` |
 | `korri-plugin-<core>` | `@korri:<core>` | Generated from `plugins/libretro/cores.nix` |
 | `korri-plugin-solarus` | `@korri:solarus` | `plugins/solarus/` |
@@ -52,9 +52,9 @@ does not update device images or grant permission approval. See
 | `korri-player` | The `@korri` player program (Korri ADR 0112), declared by the DEV plugin folder `plugins/player` (no plugin package yet) | `services/korri-player/` |
 | `korri-plugin-steamgriddb` | `@korri:steamgriddb` (artwork candidates; declared hosts `www.steamgriddb.com` and `cdn2.steamgriddb.com`; ships no API key) | `plugins/steamgriddb/` |
 | `starter-pack-cartridges` | Standalone content payload | `plugins/starter-pack/` |
-| `korri-plugin-ssh` | `@korri:ssh` | `plugins/ssh/` |
-| `korri-plugin-sunshine` | `@korri:sunshine` | `plugins/sunshine/` and `services/sunshine/` |
-| `korri-plugin-viewer` | `@korri:viewer` (x86_64 only) | `plugins/viewer/` and the Korri input's `clients/viewer/` |
+| `korri-ssh-program` | The `ssh` program of the plugin folder `@korri:ssh` (Korri ADR 0117) | `plugins/ssh/` |
+| `korri-sunshine-program` | The `sunshine` program of the plugin folder `@korri:sunshine` (Korri ADR 0117) | `plugins/sunshine/` and `services/sunshine/` |
+| `korri-viewer-program` (x86_64 only) | The `viewer` program of the plugin folder `@korri:viewer` (Korri ADR 0117) | `plugins/viewer/` and the Korri input's `clients/viewer/` |
 | `korri-viewer` | Standalone Korri viewer, GPL-3.0-only (GPL-3.0-or-later code with nightjar-core) | The Korri input's `clients/viewer/` |
 
 Plugin folders without a flake output (Korri ADR 0107), installed with
@@ -63,6 +63,15 @@ Plugin folders without a flake output (Korri ADR 0107), installed with
 the systems that single-game plugins declared, Korri issue #690; the
 next catalog publish should include it, see
 [its README](plugins/systems/README.md)).
+
+`plugins/ssh`, `plugins/sunshine`, `plugins/tailscale` and `plugins/viewer`
+are plugin folders that run services (Korri ADR 0117): each `plugin.ts`
+names one program (the `korri-*-program` output above), its unit files as
+`<program>/<path key>` and its ports. The unit files are in the program's
+build and name the program's files as `{program:<program>/<path key>}`.
+Install one with `nix run <korri>#korri-plugin-dev -- plugins/<name>
+--install @korri --host HOST`; the device's plugin host runs it with full
+trust. They are no longer catalog packages.
 
 Sunshine is a build candidate. Do not publish it until the ARM build and
 plugin lifecycle gates pass. Its presence in a release does not establish

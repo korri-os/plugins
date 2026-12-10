@@ -1,8 +1,17 @@
 [Unit]
 Description=Optional key-only administrative OpenSSH
+After=network.target
 
 [Service]
 Type=notify
 User=root
-ExecStartPre=@prepare@
-ExecStart=@start@
+# The plugin host adds the plugin's private state and runtime folders
+# (Korri ADR 0117); the host key lives in the state folder.
+ExecStartPre={program:ssh/prepare}
+ExecStart={program:ssh/start}
+UMask=0077
+Restart=on-failure
+RestartSec=1
+TimeoutStartSec=30
+TimeoutStopSec=30
+KillMode=control-group

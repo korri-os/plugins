@@ -33,7 +33,7 @@ function leaves(schema: Schema, prefix = ""): string[] {
 
 describe("Korri viewer nested settings", () => {
   test("declares a non-local runner and exactly the 15 approved leaves", () => {
-    expect(runners.viewer).toEqual({ program: "viewer" })
+    expect(runners.viewer).toEqual({ program: "viewer/viewer" })
     const { schema, revision } = handlers["settings.describe"]({ id })
     expect(leaves(schema)).toEqual(paths)
     expect(revision).not.toBe("")

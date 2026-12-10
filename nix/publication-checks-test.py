@@ -45,23 +45,29 @@ class PublicationChecksTest(unittest.TestCase):
 
     def test_product_defaults_select_existing_publisher_outputs(self):
         # Core selects catalog keys. Publisher outputs must use the same
-        # canonical names, not a test-only alias for a differently named output.
+        # canonical names, not a test-only alias for a differently named
+        # output. Core ADR 0117: SSH, Sunshine, Tailscale and the viewer are
+        # plugin folders; Core's images still seed their published archives.
+        folders = ["korri-plugin-ssh", "korri-plugin-sunshine", "korri-plugin-tailscale", "korri-plugin-viewer"]
         source = json.dumps("git+" + ROOT.as_uri())
         for system in selection.SYSTEMS:
             with self.subTest(system=system):
-                tailscale = evaluate(f"packages.{system}.korri-plugin-tailscale.outPath")
                 selected = json.loads(subprocess.check_output(
                     ["nix", "eval", "--json", "--impure", f".#packages.{system}", "--apply",
                      f'''p:
                        let
                          core = (builtins.getFlake {source}).inputs.korri;
-                         selected = import (core + "/nix/product/plugin-selection.nix") {{ plugins = p; }};
+                         names = builtins.mapAttrs (name: _: name) p
+                           // builtins.listToAttrs (map (name: {{ inherit name; value = name; }})
+                             (builtins.fromJSON {json.dumps(json.dumps(folders))}));
+                         selected = import (core + "/nix/product/plugin-selection.nix") {{ plugins = names; }};
                        in builtins.mapAttrs (_: packages: map toString packages) selected'''],
                     cwd=ROOT, text=True,
                 ))
                 self.assertTrue(selected)
-                self.assertTrue(all(tailscale in packages for packages in selected.values()))
-                self.assertNotIn("korri-tailscale", self.mappings[system])
+                for names in selected.values():
+                    self.assertLessEqual(set(names) - set(folders), set(self.mappings[system]))
+                self.assertNotIn("korri-plugin-tailscale", self.mappings[system])
 
     def test_removed_moonlight_client_has_no_output_or_publication_gate(self):
         for system, mapping in self.mappings.items():
@@ -114,7 +120,7 @@ class PublicationChecksTest(unittest.TestCase):
                 ("korri-plugin-pyxel", "korri-pyxel-native"),
                 ("korri-plugin-tic80", "korri-native-fantasy-runners"),
                 ("korri-plugin-cemu", "korri-cemu-package"),
-                ("korri-plugin-sunshine", "sunshine-korri-input-seat-patch"),
+                ("korri-sunshine-program", "sunshine-korri-input-seat-patch"),
             ):
                 self.assertIn(gate, selection.select_checks(mapping, [package]))
 
@@ -205,10 +211,10 @@ class PublicationPlatformsTest(unittest.TestCase):
         # tool only an aarch64 one. A batch with an output that both export
         # keeps a supported output on each architecture.
         for package, present, absent in (
-            ("korri-plugin-viewer", "x86_64-linux", "aarch64-linux"),
+            ("korri-viewer-program", "x86_64-linux", "aarch64-linux"),
             ("sunshine-korri-v4l2m2m", "aarch64-linux", "x86_64-linux"),
         ):
-            batch = [package, "korri-plugin-sunshine"]
+            batch = [package, "korri-sunshine-program"]
             with self.subTest(package=package):
                 self.assertIn(package, self.mappings[present])
                 self.assertNotIn(package, self.mappings[absent])
@@ -218,18 +224,18 @@ class PublicationPlatformsTest(unittest.TestCase):
                 )
                 self.assertEqual(
                     selection.select_packages(self.mappings, self.platforms, batch, absent),
-                    ["korri-plugin-sunshine"],
+                    ["korri-sunshine-program"],
                 )
 
     def test_single_architecture_output_cannot_be_skipped_everywhere(self):
         platforms = {
-            system: values | {"korri-plugin-viewer": False}
+            system: values | {"korri-viewer-program": False}
             for system, values in self.platforms.items()
         }
         for system in selection.SYSTEMS:
             with self.subTest(system=system), self.assertRaisesRegex(ValueError, "every publication architecture"):
                 selection.select_packages(
-                    self.mappings, platforms, ["korri-plugin-viewer"], system
+                    self.mappings, platforms, ["korri-viewer-program"], system
                 )
 
     def test_cli_skips_an_output_that_the_architecture_does_not_export(self):
@@ -238,12 +244,12 @@ class PublicationPlatformsTest(unittest.TestCase):
             result = subprocess.run(
                 [sys.executable, str(ROOT / "nix/publication-checks.py"),
                  "--system", "aarch64-linux", "--packages-file", str(path),
-                 "korri-plugin-viewer", "korri-plugin-sunshine"],
+                 "korri-viewer-program", "korri-sunshine-program"],
                 cwd=ROOT, text=True, capture_output=True, check=True,
             )
-            self.assertEqual(path.read_text(), "korri-plugin-sunshine\n")
+            self.assertEqual(path.read_text(), "korri-sunshine-program\n")
             self.assertIn(
-                "Skipping korri-plugin-viewer on aarch64-linux: no aarch64-linux package output",
+                "Skipping korri-viewer-program on aarch64-linux: no aarch64-linux package output",
                 result.stderr,
             )
             self.assertIn(".#ci.checks.aarch64-linux.korri-sunshine-plugin-native", result.stdout)
@@ -252,7 +258,7 @@ class PublicationPlatformsTest(unittest.TestCase):
     def test_cli_refuses_an_architecture_with_no_selected_output(self):
         result = subprocess.run(
             [sys.executable, str(ROOT / "nix/publication-checks.py"),
-             "--system", "aarch64-linux", "korri-plugin-viewer"],
+             "--system", "aarch64-linux", "korri-viewer-program"],
             cwd=ROOT, text=True, capture_output=True,
         )
         self.assertNotEqual(result.returncode, 0)

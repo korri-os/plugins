@@ -59,18 +59,13 @@ let
   # (the private map is in no repository).
   steamHost = [ "korri-steam-engine-host" ];
   bitsybox = [ "korri-bitsybox-plugin" ];
-  # The plugin's own gates, Korri's checks of its binary, and the cold-host
-  # proof that korrid selects, runs and refuses it (#435).
+  # The plugin folder's own gates and Korri's checks of its binary.
   viewer = [
     "korri-viewer-plugin-native"
     "korri-viewer-picture"
     "korri-viewer-io"
-    "korri-viewer-lifecycle"
   ];
-  sunshine = builtins.attrNames sunshineChecks ++ [
-    "korri-sunshine-plugin-native"
-    "korri-sunshine-plugin-admission"
-  ];
+  sunshine = builtins.attrNames sunshineChecks ++ [ "korri-sunshine-plugin-native" ];
 in
 lib.genAttrs (builtins.attrNames libretroPackages) (_: retroarch)
 // lib.genAttrs (map (name: "korri-plugin-${name}") [
@@ -83,12 +78,14 @@ lib.genAttrs (builtins.attrNames libretroPackages) (_: retroarch)
   korri-plugin-fake08 = fake08;
   korri-plugin-retroarch = retroarch;
   korri-plugin-melonds = retroarch ++ [ "korri-melonds-admission" ];
-  korri-plugin-tailscale = [ "korri-tailscale-package" ];
-  korri-plugin-ssh = [
+  # Core ADR 0117: plugin folders' programs.
+  korri-tailscale-program = [ "korri-tailscale-package" ];
+  korri-ssh-program = [
     "korri-ssh-upstream"
+    "korri-ssh-folder"
     "korri-ssh-host-support"
   ];
-  korri-plugin-sunshine = sunshine;
+  korri-sunshine-program = sunshine;
   sunshine-korri = sunshine;
   sunshine-retire-all-clients = [ "sunshine-offline-retirement" ];
   korri-plugin-bitsybox = bitsybox;
@@ -171,7 +168,7 @@ lib.genAttrs (builtins.attrNames libretroPackages) (_: retroarch)
   sunshine-v4l2m2m-probe = sunshine;
 }
 // lib.optionalAttrs hasViewer {
-  korri-plugin-viewer = viewer;
+  korri-viewer-program = viewer;
   korri-viewer = viewer;
 }
 # The aarch64 cross-build of the engine host, exported on x86_64 only.

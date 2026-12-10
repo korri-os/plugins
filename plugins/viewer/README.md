@@ -1,5 +1,14 @@
 # Korri viewer
 
+**A plugin folder since Core ADR 0117 (2026-12-10).** `plugin.ts` names the
+`viewer` program (`program.nix`, flake output `korri-viewer-program`), its unit
+files as `viewer/<path key>` and its ports. The unit files run as written,
+with `{program:viewer/<path key>}` replaced by the file's path; nothing is
+approved and the plugin host adds no hardening, only the state and runtime
+folders named after the plugin id. Install it with `korri-plugin-dev
+--install @korri`. Text below that names `plugin.nix`, a package,
+`korri-plugin seed` or an approval describes the earlier package.
+
 `@korri:viewer` is Korri's own stream viewer for Linux, as a removable,
 permission-approved plugin (korri-os/korri ADR 0061, issue #435). Its code is
 `clients/viewer` in the Korri repository, at the pinned `korri` input. This

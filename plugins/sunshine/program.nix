@@ -1,3 +1,6 @@
+# The `sunshine` program of the @korri:sunshine plugin folder (Korri ADR
+# 0107, 0117): Sunshine, its runtime and input-seat helpers, and the unit
+# files the plugin host runs as written.
 {
   pkgs,
   sunshinePackage,
@@ -45,55 +48,23 @@ let
       "@udevadm@" = toString pkgs.systemd;
     }
   );
-  unit =
-    name: source: replacements:
-    let
-      package = pkgs.writeTextFile {
-        name = "korri-${name}";
-        destination = "/lib/systemd/system/${name}";
-        text = substitute source replacements;
-      };
-    in
-    "${package}/lib/systemd/system/${name}";
 in
-{
-  packages = {
-    sunshine = sunshinePackage;
-  };
-  files = {
-    sunshine = "${sunshinePackage}/bin/sunshine";
-    apps = appsFile;
-    runtime = "${runtimePackage}/bin/korri-sunshine-run";
-    setup = "${setupPackage}/bin/korri-sunshine-input-seat-setup";
-    input-rules = rulesFile;
-  };
-  services = {
-    korri-sunshine = unit "korri-sunshine.service" ./korri-sunshine.service {
-      "@runtime@" = "${runtimePackage}/bin/korri-sunshine-run";
-      "@setup@" = "${setupPackage}/bin/korri-sunshine-input-seat-setup";
+pkgs.runCommand "korri-sunshine-program"
+  {
+    passthru = {
+      sunshine = sunshinePackage;
+      inherit appsFile rulesFile;
     };
-    "korri-sunshine-certificate-control.socket" =
-      unit "korri-sunshine-certificate-control.socket" ./korri-sunshine-certificate-control.socket
-        { };
-    korri-sunshine-input-setup =
-      unit "korri-sunshine-input-setup.service" ./korri-sunshine-input-setup.service
-        {
-          "@setup@" = "${setupPackage}/bin/korri-sunshine-input-seat-setup";
-          "@coreutils@" = toString pkgs.coreutils;
-        };
-  };
-  ports = {
-    allowedTCPPorts = [
-      47984
-      47989
-      48010
-    ];
-    allowedUDPPorts = [
-      47998
-      47999
-      48000
-      48002
-      48010
-    ];
-  };
-}
+  }
+  ''
+    mkdir -p "$out/bin" "$out/share/sunshine" "$out/lib/udev/rules.d" "$out/lib/systemd/system"
+    ln -s ${sunshinePackage}/bin/sunshine "$out/bin/sunshine"
+    ln -s ${runtimePackage}/bin/korri-sunshine-run "$out/bin/korri-sunshine-run"
+    ln -s ${setupPackage}/bin/korri-sunshine-input-seat-setup "$out/bin/korri-sunshine-input-seat-setup"
+    ln -s ${pkgs.coreutils}/bin/sleep "$out/bin/sleep"
+    ln -s ${appsFile} "$out/share/sunshine/apps.json"
+    ln -s ${rulesFile} "$out/lib/udev/rules.d/99-z-korri-sunshine-input.rules"
+    for unit in ${./korri-sunshine.service} ${./korri-sunshine-input-setup.service} ${./korri-sunshine-certificate-control.socket}; do
+      cp "$unit" "$out/lib/systemd/system/$(stripHash "$unit")"
+    done
+  ''

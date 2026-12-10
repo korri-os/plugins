@@ -1,5 +1,14 @@
 # Optional administrative OpenSSH
 
+**A plugin folder since Core ADR 0117 (2026-12-10).** `plugin.ts` names the
+`ssh` program (`program.nix`, flake output `korri-ssh-program`), its unit
+files as `ssh/<path key>` and its ports. The unit files run as written,
+with `{program:ssh/<path key>}` replaced by the file's path; nothing is
+approved and the plugin host adds no hardening, only the state and runtime
+folders named after the plugin id. Install it with `korri-plugin-dev
+--install @korri`. Text below that names `plugin.nix`, a package,
+`korri-plugin seed` or an approval describes the earlier package.
+
 `packages.<system>.korri-plugin-ssh` supplies `@korri:ssh`. After one compatible
 host update, the existing root CLI installs, enables and disables it without a
 NixOS rebuild, system switch, or device-side compilation. It is not published

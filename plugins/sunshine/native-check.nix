@@ -2,8 +2,18 @@
 # Core checks shared receiver ownership against the actual packaged artifacts.
 {
   pkgs,
-  plugin,
+  program,
+  devDeclaration,
 }:
+let
+  folder = pkgs.lib.fileset.toSource {
+    root = ./.;
+    fileset = pkgs.lib.fileset.unions [
+      ./plugin.ts
+      ./settings.ts
+    ];
+  };
+in
 pkgs.runCommand "korri-sunshine-plugin-native-check"
   {
     nativeBuildInputs = [
@@ -18,12 +28,17 @@ pkgs.runCommand "korri-sunshine-plugin-native-check"
   }
   ''
     set -euo pipefail
-    setup=${plugin.files.setup}
-    rules=${plugin.files.input-rules}
-    sunshine_unit=${plugin.services.korri-sunshine}
-    setup_unit=${plugin.services.korri-sunshine-input-setup}
-    runtime=${plugin.files.runtime}
-    apps=${plugin.files.apps}
+    # korrid admits the folder as it does on a device (Core ADR 0117).
+    id=$(${pkgs.lib.getExe devDeclaration} --namespace @korri ${folder} plugin.ts settings.ts)
+    test "$id" = "@korri:sunshine"
+    setup=$(readlink -f ${program}/bin/korri-sunshine-input-seat-setup)
+    rules=$(readlink -f ${program}/lib/udev/rules.d/99-z-korri-sunshine-input.rules)
+    sunshine_unit=${program}/lib/systemd/system/korri-sunshine.service
+    setup_unit=${program}/lib/systemd/system/korri-sunshine-input-setup.service
+    runtime=$(readlink -f ${program}/bin/korri-sunshine-run)
+    apps=$(readlink -f ${program}/share/sunshine/apps.json)
+    test -x "$(readlink -f ${program}/bin/sleep)"
+    test -f ${program}/lib/systemd/system/korri-sunshine-certificate-control.socket
 
     # The installed runtime must use the same immutable, command-free app file.
     jq -e '. == {"apps": [{"name": "Korri Stream", "cmd": "", "image-path": ""}], "env": {}}' "$apps"
@@ -54,13 +69,13 @@ pkgs.runCommand "korri-sunshine-plugin-native-check"
     grep -Fx 'Type=exec' "$setup_unit"
     grep -F 'ExecStartPre=+' "$setup_unit"
     grep -F 'ExecStopPost=+' "$setup_unit"
-    grep -E '^ExecStart=/nix/store/[^ ]+/bin/sleep infinity$' "$setup_unit"
+    grep -Fx 'ExecStart={program:sunshine/sleep} infinity' "$setup_unit"
     ! grep -E '^ExecStart=\+|^RemainAfterExit=' "$setup_unit"
     grep -E '^Requires=.*korri-sunshine-input-setup.service.*korri-input-seat-receiver.service' "$sunshine_unit"
     ! grep -F 'korri-sunshine-input-seat-receiver.service' "$sunshine_unit"
     # Immutable-user hosts delete the input-seat group at a switch; Sunshine
     # recreates it before each start, and the helper accepts that command.
-    grep -E '^ExecStartPre=\+/nix/store/[^ ]+/bin/korri-sunshine-input-seat-setup ensure-group$' "$sunshine_unit"
+    grep -Fx 'ExecStartPre=+{program:sunshine/setup} ensure-group' "$sunshine_unit"
     grep -F 'ensure-group)' "$setup"
     grep -Fx 'Environment=KORRI_INPUT_SEAT_MIRROR_SOCKET=/run/korri-input-seat/sunshine-input-seat.sock' "$sunshine_unit"
 

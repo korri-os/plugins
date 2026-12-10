@@ -23,9 +23,16 @@ def main(package):
         raise SystemExit(
             "Run as root on the build machine (temporary loopback listener only)."
         )
-    manifest = json.loads((Path(package) / "manifest.json").read_text())
-    files = manifest["files"]
-    openssh = Path(manifest["packages"]["openssh"])
+    # The `ssh` program's build (program.nix), as the plugin folder names it.
+    program = Path(package)
+    files = {
+        "prepare": str(program / "bin/korri-sshd-prepare"),
+        "start": str(program / "bin/korri-sshd-start"),
+        "sshd": str(program / "bin/sshd"),
+        "ssh-keygen": str(program / "bin/ssh-keygen"),
+        "config": str(program / "etc/ssh/sshd_config"),
+    }
+    openssh = (program / "bin/sshd").resolve().parent.parent
     # Do not use an existing authorized_keys file or change any account.
     # StrictModes correctly refuses authorized key paths below world-writable
     # /tmp, even with a private leaf. /run supplies a root-owned ancestor.

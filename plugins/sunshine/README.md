@@ -1,5 +1,14 @@
 # Sunshine streaming host plugin
 
+**A plugin folder since Core ADR 0117 (2026-12-10).** `plugin.ts` names the
+`sunshine` program (`program.nix`, flake output `korri-sunshine-program`), its unit
+files as `sunshine/<path key>` and its ports. The unit files run as written,
+with `{program:sunshine/<path key>}` replaced by the file's path; nothing is
+approved and the plugin host adds no hardening, only the state and runtime
+folders named after the plugin id. Install it with `korri-plugin-dev
+--install @korri`. Text below that names `plugin.nix`, a package,
+`korri-plugin seed` or an approval describes the earlier package.
+
 `@korri:sunshine` is the removable Linux streaming-host integration. The package ships three native systemd units:
 
 - `korri-sunshine.service` runs the reviewed Sunshine build as `korri`.
