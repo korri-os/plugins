@@ -6,7 +6,6 @@
   pkgs,
   package,
   name,
-  hosts,
   contract,
   hostPackage,
 }:
@@ -19,7 +18,6 @@ let
       (pluginDir + "/fixtures")
     ];
   };
-  expectedHosts = builtins.toJSON hosts;
 in
 pkgs.runCommand "korri-${name}-plugin-check"
   {
@@ -30,12 +28,11 @@ pkgs.runCommand "korri-${name}-plugin-check"
     ];
   }
   ''
-    jq -e --argjson hosts '${expectedHosts}' '
+    jq -e '
       .publisher == {namespace: "@korri"} and
       .entry == "plugin.ts" and .sources == ["plugin.ts"] and
       .packages == {} and .files == {} and .services == {} and .ports == {} and
-      (has("requires") | not) and
-      (if $hosts == [] then (has("hosts") | not) else .hosts == $hosts end)
+      (has("requires") | not) and (has("hosts") | not)
     ' ${package}/manifest.json
     (cd ${package} && find . -mindepth 1 | sort) > contents.txt
     printf '%s\n' ./manifest.json ./plugin.ts | diff -u - contents.txt

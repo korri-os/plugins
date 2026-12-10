@@ -135,8 +135,7 @@ flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
         };
     };
     # Acquisition plugins (Core ADR 0013/0014): source only. pico8 is a search
-    # provider that names the hosts korrid may reach for it; homebrewhub and
-    # retrobrews declare games with pinned artifacts. Tests, fixtures and live
+    # provider; homebrewhub and retrobrews declare games with pinned artifacts. Tests, fixtures and live
     # probes stay in this repository.
     acquisitionPlugin =
       name:
@@ -157,7 +156,7 @@ flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
     androidAppPlugin = acquisitionPlugin "android-app";
     retrobrewsPlugin = acquisitionPlugin "retrobrews";
     # Core ADR 0032: artwork, not acquisition, but built the same way: source
-    # only, with declared hosts. `credentialHost` is Core ADR 0034.
+    # only. Its API key is a credential the plugin names (Core ADR 0117).
     steamgriddbPlugin = acquisitionPlugin "steamgriddb";
     # Core ADR 0102: an engine adapter is a launch modifier. Source only: no
     # native files and no hosts. plugin.ts declares; adapter.ts translates.
@@ -183,13 +182,12 @@ flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
       plugin = ../plugins/sandbox/plugin.nix;
     };
     acquisitionCheck =
-      name: package: hosts:
+      name: package:
       import ./acquisition-plugin-check.nix {
         inherit
           pkgs
           package
           name
-          hosts
           ;
         contract = pluginContract;
         hostPackage = korri.packages.${system}.korri-plugin-host;
@@ -573,35 +571,16 @@ flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
           inherit pkgs;
           engineMap = ../plugins/steam/engine-host/map;
         };
-        korri-pico8-plugin = acquisitionCheck "pico8" pico8Plugin [ "www.lexaloffle.com" ];
-        korri-itchio-plugin = acquisitionCheck "itchio" itchioPlugin [
-          "itch.io"
-          "0neforgetfulbug.itch.io"
-          "itchio-mirror.cb031a832f44726753d6267436f3b414.r2.cloudflarestorage.com"
-        ];
-        korri-tic80gallery-plugin = acquisitionCheck "tic80gallery" tic80GalleryPlugin [ "tic80.com" ];
-        korri-wasm4gallery-plugin = acquisitionCheck "wasm4gallery" wasm4GalleryPlugin [ "wasm4.org" ];
-        korri-lowresnxgallery-plugin = acquisitionCheck "lowresnxgallery" lowresnxGalleryPlugin [
-          "lowresnx.inutilis.com"
-        ];
-        korri-puzzlescript-plugin = acquisitionCheck "puzzlescript" puzzlescriptPlugin [
-          "www.puzzlescript.net"
-          "gist.githubusercontent.com"
-        ];
-        korri-pyxelgallery-plugin = acquisitionCheck "pyxelgallery" pyxelGalleryPlugin [
-          "api.github.com"
-          "raw.githubusercontent.com"
-        ];
-        korri-homebrewhub-plugin = acquisitionCheck "homebrewhub" homebrewhubPlugin [ ];
-        korri-retrobrews-plugin = acquisitionCheck "retrobrews" retrobrewsPlugin [ ];
-        korri-steamgriddb-plugin = import ../plugins/steamgriddb/check.nix {
-          inherit pkgs;
-          package = steamgriddbPlugin;
-          shared = acquisitionCheck "steamgriddb" steamgriddbPlugin [
-            "www.steamgriddb.com"
-            "cdn2.steamgriddb.com"
-          ];
-        };
+        korri-pico8-plugin = acquisitionCheck "pico8" pico8Plugin;
+        korri-itchio-plugin = acquisitionCheck "itchio" itchioPlugin;
+        korri-tic80gallery-plugin = acquisitionCheck "tic80gallery" tic80GalleryPlugin;
+        korri-wasm4gallery-plugin = acquisitionCheck "wasm4gallery" wasm4GalleryPlugin;
+        korri-lowresnxgallery-plugin = acquisitionCheck "lowresnxgallery" lowresnxGalleryPlugin;
+        korri-puzzlescript-plugin = acquisitionCheck "puzzlescript" puzzlescriptPlugin;
+        korri-pyxelgallery-plugin = acquisitionCheck "pyxelgallery" pyxelGalleryPlugin;
+        korri-homebrewhub-plugin = acquisitionCheck "homebrewhub" homebrewhubPlugin;
+        korri-retrobrews-plugin = acquisitionCheck "retrobrews" retrobrewsPlugin;
+        korri-steamgriddb-plugin = acquisitionCheck "steamgriddb" steamgriddbPlugin;
         korri-unreal-plugin = import ./unreal-check.nix {
           inherit pkgs;
           package = unrealPlugin;

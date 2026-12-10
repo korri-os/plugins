@@ -38,7 +38,7 @@ does not update device images or grant permission approval. See
 | `korri-plugin-sandbox` | `@korri:sandbox` (the bubblewrap switch, a launch modifier; source only) | `plugins/sandbox/` |
 | `korri-plugin-starter-pack` | `@korri:starter-pack` | `plugins/starter-pack/` |
 | `korri-plugin-pico8` | `@korri:pico8` (PICO-8 BBS search provider; declared host `www.lexaloffle.com`) | `plugins/pico8/` |
-| `korri-plugin-itchio` | `@korri:itchio` (supported-creator free raw Bitsy attachments; finite exact hosts) | `plugins/itchio/` |
+| `korri-plugin-itchio` | `@korri:itchio` (supported-creator free raw Bitsy attachments) | `plugins/itchio/` |
 | `korri-plugin-tic80gallery` | `@korri:tic80gallery` (TIC-80 catalog provider) | `plugins/tic80gallery/` |
 | `korri-plugin-wasm4gallery` | `@korri:wasm4gallery` (WASM-4 gallery provider) | `plugins/wasm4gallery/` |
 | `korri-plugin-lowresnxgallery` | `@korri:lowresnxgallery` (LowRes NX programs provider) | `plugins/lowresnxgallery/` |
@@ -50,7 +50,7 @@ does not update device images or grant permission approval. See
 | `korri-steam-host` | The Steam plugin's `engine` runner's engine host, built from the `steam-engine-map` input (the public map is empty) | `plugins/steam/engine-host/` |
 | `korri-steam-host-aarch64` (x86_64 only) | The same host, cross-built for aarch64 | `plugins/steam/engine-host/` |
 | `korri-player` | The `@korri` player program (Korri ADR 0112), declared by the DEV plugin folder `plugins/player` (no plugin package yet) | `services/korri-player/` |
-| `korri-plugin-steamgriddb` | `@korri:steamgriddb` (artwork candidates; declared hosts `www.steamgriddb.com` and `cdn2.steamgriddb.com`; ships no API key) | `plugins/steamgriddb/` |
+| `korri-plugin-steamgriddb` | `@korri:steamgriddb` (artwork candidates; ships no API key: the person sets the `api-key` credential) | `plugins/steamgriddb/` |
 | `starter-pack-cartridges` | Standalone content payload | `plugins/starter-pack/` |
 | `korri-ssh-program` | The `ssh` program of the plugin folder `@korri:ssh` (Korri ADR 0117) | `plugins/ssh/` |
 | `korri-sunshine-program` | The `sunshine` program of the plugin folder `@korri:sunshine` (Korri ADR 0117) | `plugins/sunshine/` and `services/sunshine/` |
@@ -278,9 +278,10 @@ against `$RUNTIME_DIRECTORY/tailscaled.sock`:
 
 korrid draws the QR code from the link. `up` gets no `--reset`: the account
 host always passes the same non-default flag (`--accept-dns=false`), so a new
-sign-in after the node key expires needs no reset of the stored settings. With the one admitted credential,
-`LoadCredential=authkey:tailscale-authkey` on `tailscaled` (Core ADR 0034),
-the account host passes `--auth-key=file:$CREDENTIALS_DIRECTORY/authkey` and
+sign-in after the node key expires needs no reset of the stored settings. With the `authkey` credential
+(`korri plugins credential set @korri:tailscale authkey --credential-stdin`;
+`LoadCredentialEncrypted=authkey:tailscale.authkey` on `tailscaled`, Core
+ADR 0117), the account host passes `--auth-key=file:$CREDENTIALS_DIRECTORY/authkey` and
 shows no link. Korri supplies no value; without one, systemd delivers nothing
 and the link is shown. The account host ends at the end of its input.
 

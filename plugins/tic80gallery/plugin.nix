@@ -1,2 +1,3 @@
-# The directory and cartridges are served by the same exact host.
-_: { hosts = [ "tic80.com" ]; }
+# Source only (Core ADR 0117: a plugin may reach any public host; korrid
+# keeps its SSRF rules).
+_: { }

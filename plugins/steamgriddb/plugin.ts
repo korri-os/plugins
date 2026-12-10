@@ -5,9 +5,10 @@
 // 0016): it returns the GET requests it needs, korrid performs them, and
 // korrid calls the handler again with `responses`.
 //
-// This file never sets an `authorization` header and never sees the API key.
-// korrid adds `Authorization: Bearer` itself, and only for the host that
-// plugin.nix names as `credentialHost` (Core ADR 0034).
+// This file never sees the API key. It names the person's `api-key`
+// credential in its own header; korrid puts the value in, over HTTPS to the
+// request's own host only (Core ADR 0117). Set it with
+// `korri plugins credential set @korri:steamgriddb api-key --credential-stdin`.
 
 import type {
   GameAssetCandidate,
@@ -33,7 +34,10 @@ export const description =
   "Finds pictures (tiles, posters, heroes) and logos for each game on SteamGridDB, with your own API key."
 
 const API_BASE_URL = "https://www.steamgriddb.com/api/v2"
-const JSON_HEADERS = { accept: "application/json" } as const
+const JSON_HEADERS = {
+  accept: "application/json",
+  authorization: "Bearer {credential:api-key}",
+} as const
 
 // --- the four art lists of turn 2 -----------------------------------------
 

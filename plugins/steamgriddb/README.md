@@ -17,16 +17,18 @@ stores it.
 ## Your own API key
 
 **No key ships with this plugin.** SteamGridDB gives each account its own API
-key. Each person creates a key in their SteamGridDB account and enters it on
-this plugin's row in Korri's settings, once on each device.
+key. Each person creates a key in their SteamGridDB account and sets it once
+on each device:
 
-The plugin never sees the key (Core ADR 0034,
-`docs/adr/0034-korrid-holds-plugin-secrets-and-plugins-never-see-them.md`).
-`plugin.nix` names `www.steamgriddb.com` as `credentialHost`. korrid keeps the
-key in its private folder and adds it as `Authorization: Bearer` to requests
-for that host only. The image host never gets the key. `plugin.ts` sets no
-`authorization` header, and korrid refuses one from a plugin. Without a key,
-korrid does not call the handler.
+```sh
+korri plugins credential set @korri:steamgriddb api-key --credential-stdin
+```
+
+The plugin never sees the key (Core ADR 0117). The device keeps it as a
+systemd credential. `plugin.ts` sends `authorization: Bearer
+{credential:api-key}` on its API requests, and korrid puts the key in, over
+HTTPS to the request's own host only. The image download never carries it.
+Without a key, korrid sends no request (`CredentialMissing`).
 
 ## SteamGridDB's terms of use
 
@@ -181,16 +183,15 @@ after the next rescan, instead of keeping a game with part of its art.
 
 ## Hosts
 
-`plugin.nix` declares two hosts. korrid refuses every other host, for the API
-turns and for the image download.
+The plugin uses two hosts. Since Core ADR 0117 korrid does not limit a
+plugin to a host list; its SSRF rules still apply.
 
 | Host | Use | Evidence |
 |---|---|---|
 | `www.steamgriddb.com` | the API; the only host that receives the key | SteamGridDB OpenAPI |
 | `cdn2.steamgriddb.com` | images | The `url` of all 444 assets in the responses observed on 2026-11-11 (24 lists, 6 games) is `https://cdn2.steamgriddb.com/…`, with no query and no fragment. So is the `url` of both assets in the live tile list of 2026-11-12. |
 
-If SteamGridDB moves its images to another host, korrid refuses the
-download, and `plugin.nix` needs the new host and a new approval.
+If SteamGridDB moves its images to another host, the download follows it.
 
 ## Changes from main's fetcher
 
@@ -240,17 +241,14 @@ There is no live probe: a probe needs a key.
 ## Checks
 
 Packaging ships only `plugin.ts` and the generated manifest. Build on a build
-host, never on a device. `korri-steamgriddb-plugin` checks the manifest
-(`hosts` and `credentialHost`), the package contents, host admission,
-`tsc --strict` and the unit tests (`nix/acquisition-plugin-check.nix` and
-`check.nix`).
+host, never on a device. `korri-steamgriddb-plugin` checks the manifest,
+the package contents, host admission, `tsc --strict` and the unit tests
+(`nix/acquisition-plugin-check.nix`).
 
 ```sh
 nix build --no-link .#checks.x86_64-linux.korri-steamgriddb-plugin
 bun test plugins/steamgriddb/plugin.test.ts
 ```
 
-The package and its Nix check need a Core that knows `credentialHost` (Core
-ADR 0034) and admits `hosts` for a plugin with a `game-assets.candidates`
-handler (Core ADR 0032). The pinned Core has both since `5d7faee5`. `plugin.ts`
-imports the operation's types from Core's generated contract.
+The package needs a Core with `{credential:<name>}` headers (Core ADR 0117).
+`plugin.ts` imports the operation's types from Core's generated contract.

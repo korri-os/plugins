@@ -123,7 +123,7 @@ const variedTiles = edited(superMetroidTiles, ([tile]) => [
 const artRequest = (endpoint: string, id: number, query: Record<string, string>) => ({
   url: `https://www.steamgriddb.com/api/v2/${endpoint}/game/${id}`,
   query: { ...query, types: "static", nsfw: "false", humor: "false", epilepsy: "false" },
-  headers: { accept: "application/json" },
+  headers: { accept: "application/json", authorization: "Bearer {credential:api-key}" },
 })
 const artRequests = (id: number) => ({
   _tag: "HttpRequests",
@@ -153,7 +153,7 @@ describe("turn 1: search", () => {
       requests: [
         {
           url: "https://www.steamgriddb.com/api/v2/search/autocomplete/Super%20Metroid",
-          headers: { accept: "application/json" },
+          headers: { accept: "application/json", authorization: "Bearer {credential:api-key}" },
         },
       ],
     })
@@ -282,15 +282,15 @@ describe("turn 2: the four art lists", () => {
     })
   })
 
-  test("never sets a header that korrid refuses", () => {
-    const refused = ["authorization", "proxy-authorization", "cookie", "set-cookie", "host"]
+  test("names its credential and never sets a header that korrid refuses", () => {
+    const refused = ["cookie", "set-cookie", "host"]
     const requests = [...requestsOf(call(POKEMON)), ...requestsOf(call(POKEMON, [ok(pokemonSearch)]))]
     expect(requests).toHaveLength(5)
     for (const request of requests) {
       const names = Object.keys(request.headers ?? {}).map(name => name.toLowerCase())
       expect(names.filter(name => refused.includes(name))).toEqual([])
       expect(request.url.startsWith("https://www.steamgriddb.com/api/v2/")).toBe(true)
-      expect(JSON.stringify(request)).not.toMatch(/bearer|token|key/i)
+      expect(request.headers?.authorization).toBe("Bearer {credential:api-key}")
     }
   })
 })
