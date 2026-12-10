@@ -489,6 +489,12 @@ flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
           inherit pkgs;
           inherit (korri.packages.${system}.korrid) devDeclaration;
         };
+        # Core ADR 0122: the save detection folder, admitted by korrid and run
+        # offline.
+        korri-save-detection-plugin = import ../plugins/save-detection/check.nix {
+          inherit pkgs;
+          inherit (korri.packages.${system}.korrid) devDeclaration;
+        };
         # Korri issue #690: the systems-only plugin folder, admitted by korrid.
         korri-systems-plugin = import ../plugins/systems/check.nix {
           inherit pkgs;
