@@ -15,8 +15,11 @@ describe("ai.ask", () => {
     const [request] = turn.requests
     expect(request.url).toBe("https://api.openai.com/v1/chat/completions")
     expect(request.method).toBe("POST")
-    expect(request.headers).toEqual({ "content-type": "application/json" })
-    expect(Object.keys(request.headers)).not.toContain("authorization")
+    // The key is named, never held: korrid puts the credential in (Core ADR 0117).
+    expect(request.headers).toEqual({
+      "content-type": "application/json",
+      authorization: "Bearer {credential:api-key}",
+    })
     expect(JSON.parse(request.body)).toEqual({
       model: "gpt-4o-mini",
       messages: [{ role: "user", content: "What is 2 + 2?" }],
@@ -90,9 +93,9 @@ describe("ai.ask", () => {
     ])
   })
 
-  test("the key goes to the address's host alone", () => {
-    expect(plugin.hosts).toEqual(["api.openai.com"])
-    expect(plugin.credentialHost).toBe("api.openai.com")
+  test("the plugin declares no hosts and no credential host (Core ADR 0117)", () => {
+    expect("hosts" in plugin).toBe(false)
+    expect("credentialHost" in plugin).toBe(false)
     expect(Object.keys(plugin.handlers)).toEqual(["ai.ask"])
   })
 })

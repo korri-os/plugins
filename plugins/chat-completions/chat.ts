@@ -65,6 +65,10 @@ interface Message {
 // A model can take a while to answer; the CLI waits longer than this.
 const TIMEOUT_MS = 90_000
 
+// The key is the plugin's `api-key` credential (Core ADR 0117). korrid puts
+// its value in place of the name, over HTTPS to this request's host alone.
+const AUTHORIZATION = "Bearer {credential:api-key}"
+
 function userContent(input: AskInput): string {
   const files = (input.files ?? []).map((file) => `\n\n--- File: ${file.name} ---\n${file.text}`)
   return input.question + files.join("")
@@ -85,7 +89,7 @@ function request(input: AskInput): HttpRequests {
       url: `${address.replace(/\/+$/, "")}/v1/chat/completions`,
       method: "POST",
       timeoutMs: TIMEOUT_MS,
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", authorization: AUTHORIZATION },
       body: JSON.stringify({
         model,
         messages,

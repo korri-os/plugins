@@ -13,9 +13,11 @@ calls the handler again with every round so far. With an answer schema
 `response_format: json_schema`, and korrid checks the answer against the
 schema itself.
 
-The plugin performs no effects. Its `ai.ask` handler returns the request;
-korrid sends it with the plugin's key as `Authorization: Bearer` and calls
-the handler again with the response, which returns the answer text.
+The plugin performs no effects. Its `ai.ask` handler returns the request
+with the header `Authorization: Bearer {credential:api-key}`; korrid puts
+the plugin's `api-key` credential in its place, sends the request and calls
+the handler again with the response, which returns the answer text (Core
+ADR 0117).
 
 ## Settings
 
@@ -28,6 +30,6 @@ key only over HTTPS to the address's host.
 
 ```sh
 nix run <korri>#korri-plugin-dev -- plugins/chat-completions --install @korri --host <device>
-printf '%s' "$KEY" | korri plugins credential set @korri:chat-completions --credential-stdin
+printf '%s' "$KEY" | korri plugins credential set @korri:chat-completions api-key --credential-stdin
 korri ai ask "What is the capital of France?"
 ```
