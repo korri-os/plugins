@@ -23,6 +23,16 @@ describe("ai.ask", () => {
     })
   })
 
+  test("a schema goes out as a strict json_schema response_format", () => {
+    const schema = { type: "object", properties: { city: { type: "string" } }, required: ["city"], additionalProperties: false }
+    const turn = ask({ question: "Where?", schema, responses: [] })
+    if (typeof turn === "string") throw new Error("expected a request")
+    expect(JSON.parse(turn.requests[0].body).response_format).toEqual({
+      type: "json_schema",
+      json_schema: { name: "answer", strict: true, schema },
+    })
+  })
+
   test("the answer is the first choice's message content", () => {
     const text = JSON.stringify({ choices: [{ index: 0, message: { role: "assistant", content: "Four." } }] })
     expect(ask({ question: "q", responses: [reply(200, text)] })).toBe("Four.")

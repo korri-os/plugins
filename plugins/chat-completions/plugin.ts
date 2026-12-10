@@ -1,5 +1,5 @@
 // `@korri:chat-completions`, a provider plugin for Korri's AI interface
-// (Core ADR 0121, first slice). It speaks the Chat Completions format
+// (Core ADR 0121). It speaks the Chat Completions format
 // (`POST /v1/chat/completions`), which reaches OpenAI, Gemini, OpenRouter,
 // a local llama.cpp server and the owner's gateway.
 //

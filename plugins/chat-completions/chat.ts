@@ -9,6 +9,9 @@ interface Response {
 }
 interface AskInput {
   question: string
+  // The caller's JSON Schema, when it wants JSON that fits it. korrid
+  // checks the answer against it itself; strict mode is the provider's part.
+  schema?: unknown
   responses: Response[]
 }
 interface HttpRequests {
@@ -35,7 +38,13 @@ export function ask(input: AskInput): HttpRequests | string {
         method: "POST",
         timeoutMs: TIMEOUT_MS,
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ model, messages: [{ role: "user", content: input.question }] }),
+        body: JSON.stringify({
+          model,
+          messages: [{ role: "user", content: input.question }],
+          ...(input.schema === undefined
+            ? {}
+            : { response_format: { type: "json_schema", json_schema: { name: "answer", strict: true, schema: input.schema } } }),
+        }),
       }],
     }
   }
