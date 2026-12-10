@@ -57,6 +57,13 @@ does not update device images or grant permission approval. See
 | `korri-plugin-viewer` | `@korri:viewer` (x86_64 only) | `plugins/viewer/` and the Korri input's `clients/viewer/` |
 | `korri-viewer` | Standalone Korri viewer, GPL-3.0-only (GPL-3.0-or-later code with nightjar-core) | The Korri input's `clients/viewer/` |
 
+Plugin folders without a flake output (Korri ADR 0107), installed with
+`korri-plugin-dev --install @korri`: `plugins/native` (`@korri:native`),
+`plugins/player` (`@korri:player`) and `plugins/systems` (`@korri:systems`,
+the systems that only single-game plugins declared, Korri issue #690; the
+next catalog publish should include it, see
+[its README](plugins/systems/README.md)).
+
 Sunshine is a build candidate. Do not publish it until the ARM build and
 plugin lifecycle gates pass. Its presence in a release does not establish
 streaming acceptance.

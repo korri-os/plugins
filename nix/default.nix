@@ -524,6 +524,11 @@ flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
           plugin = sunshineDefinition;
         };
         korri-github-cache = import ./github-cache-check.nix { inherit pkgs; };
+        # Korri issue #690: the systems-only plugin folder, admitted by korrid.
+        korri-systems-plugin = import ../plugins/systems/check.nix {
+          inherit pkgs;
+          inherit (korri.packages.${system}.korrid) devDeclaration;
+        };
         korri-tailscale-package = import ./tailscale-check.nix {
           inherit pkgs;
           tailscale = tailscalePackage;
