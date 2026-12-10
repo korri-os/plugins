@@ -1,4 +1,4 @@
-// `@korri:chat-completions`, a provider plugin for Korri's AI interface
+// `@korri:llm`, a provider plugin for Korri's AI interface
 // (Core ADR 0121). It speaks the Chat Completions format
 // (`POST /v1/chat/completions`), which reaches OpenAI, Gemini, OpenRouter,
 // a local llama.cpp server and the owner's gateway.
@@ -10,8 +10,8 @@
 // returns the answer text. This file never sees the key.
 import { ask } from "./chat.ts"
 
-export const name = "chat-completions"
-export const title = "Chat Completions"
+export const name = "llm"
+export const title = "LLM"
 export const description =
   "Answers questions through a server that speaks the Chat Completions format, with your own key."
 

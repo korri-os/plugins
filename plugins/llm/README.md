@@ -1,6 +1,6 @@
-# Chat Completions
+# LLM
 
-`@korri:chat-completions` answers a typed question through any server that
+`@korri:llm` answers a typed question through any server that
 speaks the Chat Completions format (`POST /v1/chat/completions`): OpenAI,
 Gemini, OpenRouter, a local llama.cpp server or an AI gateway. It is the
 first provider plugin of Korri's AI interface (Core ADR 0121). The
@@ -29,7 +29,7 @@ key only over HTTPS to the address's host.
 ## Use
 
 ```sh
-nix run <korri>#korri-plugin-dev -- plugins/chat-completions --install @korri --host <device>
-printf '%s' "$KEY" | korri plugins credential set @korri:chat-completions api-key --credential-stdin
+nix run <korri>#korri-plugin-dev -- plugins/llm --install @korri --host <device>
+printf '%s' "$KEY" | korri plugins credential set @korri:llm api-key --credential-stdin
 korri ai ask "What is the capital of France?"
 ```

@@ -485,9 +485,9 @@ flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
           program = sunshineProgram;
         };
         korri-github-cache = import ./github-cache-check.nix { inherit pkgs; };
-        # Core ADR 0121: the Chat Completions provider folder, admitted by
+        # Core ADR 0121: the LLM provider folder (Chat Completions), admitted by
         # korrid and run offline.
-        korri-chat-completions-plugin = import ../plugins/chat-completions/check.nix {
+        korri-llm-plugin = import ../plugins/llm/check.nix {
           inherit pkgs;
           inherit (korri.packages.${system}.korrid) devDeclaration;
         };

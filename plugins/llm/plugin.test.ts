@@ -1,4 +1,4 @@
-// Offline checks of @korri:chat-completions (check.nix). No request leaves
+// Offline checks of @korri:llm (check.nix). No request leaves
 // the machine: the handler only builds a request and reads a response.
 import { describe, expect, test } from "bun:test"
 import * as plugin from "./plugin"
