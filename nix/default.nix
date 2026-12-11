@@ -45,7 +45,6 @@ flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
     # Temporary split (see flake.nix): every Cemu output builds from the held
     # nixpkgs revision.
     heldPkgs = packageSet nixpkgs-held;
-    heldMkPlugin = korri.lib.${system}.mkPlugin { pkgs = heldPkgs; };
     sunshine = import ../services/sunshine { inherit pkgs system; };
     # Korri ADR 0112: the player program of plugins/player. Only the treaty
     # crate enters the build, not the whole Korri tree.
@@ -86,20 +85,11 @@ flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
     fantasyCorePackages = pkgs.lib.genAttrs [ "tic80" "wasm4" "lowresnx" "pzretro" ] (
       name: libretro.packages."korri-plugin-${name}"
     );
-    pyxel = import ../plugins/pyxel { inherit pkgs mkPlugin; };
+    pyxelPackage = import ../plugins/pyxel/package.nix { inherit pkgs; };
     libretroNativeProbe = import ../plugins/libretro/native-check/probe.nix { inherit pkgs; };
     pyxelNativeProbe = import ../plugins/pyxel/probe.nix { inherit pkgs; };
     gamescopePackage = import ../plugins/gamescope/package.nix { inherit pkgs; };
-    gamescopeSource = pkgs.runCommand "korri-gamescope-source" { } ''
-      mkdir -p "$out"
-      cp ${../plugins/gamescope/plugin.ts} "$out/plugin.ts"
-      cp ${../plugins/gamescope/compose.ts} "$out/compose.ts"
-    '';
-    gamescopePlugin = mkPlugin {
-      publisher.namespace = "@korri";
-      source = gamescopeSource;
-      plugin = _: import ../plugins/gamescope/plugin.nix { inherit gamescopePackage pkgs; };
-    };
+    gamescopeProgram = import ../plugins/gamescope/program.nix { inherit pkgs gamescopePackage; };
     # Core ADR 0012: korrid acquires declared artifacts before launch. Steam's
     # manifest still names the exact runtime plugin builds published beside it.
     # A plain string read during evaluation; korri-proton-tool-name checks it
@@ -108,143 +98,40 @@ flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
       inherit (pkgs) lib;
       inherit (pkgs.stdenv.hostPlatform) system;
     };
-    pluginSourceOnly =
-      dir:
-      pkgs.lib.fileset.toSource {
-        root = dir;
-        fileset = dir + "/plugin.ts";
-      };
-    fexPlugin = mkPlugin {
-      publisher.namespace = "@korri";
-      source = pluginSourceOnly ../plugins/fex;
-      plugin = ../plugins/fex/plugin.nix;
+    fexProgram = import ../plugins/fex/program.nix { inherit pkgs; };
+    protonProgram = import ../plugins/proton/program.nix { inherit pkgs protonToolName; };
+    steamProgram = import ../plugins/steam/program.nix {
+      inherit pkgs;
+      engineMap = steam-engine-map;
     };
-    protonPlugin = mkPlugin {
-      publisher.namespace = "@korri";
-      source = pluginSourceOnly ../plugins/proton;
-      plugin = _: import ../plugins/proton/plugin.nix { inherit pkgs protonToolName; };
-    };
-    steamPlugin = mkPlugin {
-      publisher.namespace = "@korri";
-      source = pluginSourceOnly ../plugins/steam;
-      plugin =
-        _:
-        import ../plugins/steam/plugin.nix {
-          inherit pkgs;
-          engineMap = steam-engine-map;
-        };
-    };
-    # Acquisition plugins (Core ADR 0013/0014): source only. pico8 is a search
-    # provider; homebrewhub and retrobrews declare games with pinned artifacts. Tests, fixtures and live
-    # probes stay in this repository.
-    acquisitionPlugin =
-      name:
-      mkPlugin {
-        publisher.namespace = "@korri";
-        source = pluginSourceOnly (../plugins + "/${name}");
-        plugin = ../plugins + "/${name}/plugin.nix";
-      };
-    pico8Plugin = acquisitionPlugin "pico8";
-    itchioPlugin = acquisitionPlugin "itchio";
-    tic80GalleryPlugin = acquisitionPlugin "tic80gallery";
-    wasm4GalleryPlugin = acquisitionPlugin "wasm4gallery";
-    lowresnxGalleryPlugin = acquisitionPlugin "lowresnxgallery";
-    puzzlescriptPlugin = acquisitionPlugin "puzzlescript";
-    pyxelGalleryPlugin = acquisitionPlugin "pyxelgallery";
-    homebrewhubPlugin = acquisitionPlugin "homebrewhub";
-    # Korri ADR 0054: declarations only, for Android devices.
-    androidAppPlugin = acquisitionPlugin "android-app";
-    retrobrewsPlugin = acquisitionPlugin "retrobrews";
-    # Core ADR 0032: artwork, not acquisition, but built the same way: source
-    # only. Its API key is a credential the plugin names (Core ADR 0117).
-    steamgriddbPlugin = acquisitionPlugin "steamgriddb";
-    # Core ADR 0102: an engine adapter is a launch modifier. Source only: no
-    # native files and no hosts. plugin.ts declares; adapter.ts translates.
-    unrealPlugin = mkPlugin {
-      publisher.namespace = "@korri";
-      source = pkgs.lib.fileset.toSource {
-        root = ../plugins/unreal;
-        fileset = pkgs.lib.fileset.unions [
-          ../plugins/unreal/adapter.ts
-          ../plugins/unreal/plugin.ts
-        ];
-      };
-      plugin = ../plugins/unreal/plugin.nix;
-    };
-    # Core ADR 0015: the modifier whose `enabled` switches korrid's bubblewrap.
-    # Source only; korrid performs the wrap.
-    sandboxPlugin = mkPlugin {
-      publisher.namespace = "@korri";
-      source = pkgs.lib.fileset.toSource {
-        root = ../plugins/sandbox;
-        fileset = ../plugins/sandbox/plugin.ts;
-      };
-      plugin = ../plugins/sandbox/plugin.nix;
-    };
-    acquisitionCheck =
-      name: package:
-      import ./acquisition-plugin-check.nix {
-        inherit
-          pkgs
-          package
-          name
-          ;
-        contract = pluginContract;
-        hostPackage = korri.packages.${system}.korri-plugin-host;
-      };
+    # Core ADR 0107, 0117: a plugin folder, checked as a device takes it.
+    folderCheck =
+      name: arguments:
+      import ./folder-check.nix (
+        {
+          inherit pkgs devDeclaration name;
+          hostPackage = korri.packages.${system}.korri-plugin-host;
+          contract = pluginContract;
+        }
+        // arguments
+      );
     cemuTurnip = import ../plugins/cemu/turnip.nix { pkgs = heldPkgs; };
     cemuPackage = import ../plugins/cemu/package.nix {
       pkgs = heldPkgs;
       turnip = cemuTurnip;
     };
-    cemuPlugin = heldMkPlugin {
-      publisher.namespace = "@korri";
-      source = pluginSourceOnly ../plugins/cemu;
-      plugin = _: import ../plugins/cemu/plugin.nix { inherit cemuPackage; };
-    };
     # Isolate Eden's newer dependencies from Sunshine's approved base derivation.
     edenPkgs = import nixpkgs-eden { inherit system; };
     edenPackage = import ../plugins/eden/package.nix { pkgs = edenPkgs; };
     edenBench = import ../plugins/eden/bench { inherit pkgs; };
-    edenPlugin = mkPlugin {
-      publisher.namespace = "@korri";
-      source = pluginSourceOnly ../plugins/eden;
-      plugin = _: import ../plugins/eden/plugin.nix { inherit edenPackage; };
-    };
     bitsyboxPackage = import ../plugins/bitsybox/package.nix { inherit pkgs; };
-    bitsyboxPlugin = mkPlugin {
-      publisher.namespace = "@korri";
-      source = pluginSourceOnly ../plugins/bitsybox;
-      plugin = _: import ../plugins/bitsybox/plugin.nix { inherit bitsyboxPackage; };
-    };
     solarusPackage = import ../plugins/solarus/package.nix { inherit pkgs; };
-    solarusPlugin = mkPlugin {
-      publisher.namespace = "@korri";
-      source = ../plugins/solarus;
-      plugin = _: import ../plugins/solarus/plugin.nix { inherit solarusPackage; };
-    };
     zquestEngine = import ../plugins/zquest-classic/package.nix { inherit pkgs; };
     zquestLauncher = import ../plugins/zquest-classic/launcher.nix {
       inherit pkgs;
       engine = zquestEngine;
     };
-    zquestPlugin = mkPlugin {
-      publisher.namespace = "@korri";
-      source = pkgs.lib.fileset.toSource {
-        root = ../plugins/zquest-classic;
-        fileset = ../plugins/zquest-classic/plugin.ts;
-      };
-      plugin = _: import ../plugins/zquest-classic/plugin.nix { launcher = zquestLauncher; };
-    };
-    starterPackDefinition = import ../plugins/starter-pack/plugin.nix {
-      inherit pkgs solarusPlugin zquestPlugin;
-      fake08Plugin = libretro.packages.korri-plugin-fake08;
-    };
-    starterPack = mkPlugin {
-      publisher.namespace = "@korri";
-      source = ../plugins/starter-pack;
-      plugin = _: starterPackDefinition;
-    };
+    starterPackCartridges = import ../plugins/starter-pack/cartridges-package.nix { inherit pkgs; };
     integration = import ./integration.nix {
       inherit
         pkgs
@@ -312,46 +199,33 @@ flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
       korri-plugin-retroarch = retroarchPackage;
       korri-ssh-program = sshProgram;
       korri-sunshine-program = sunshineProgram;
-      korri-plugin-bitsybox = bitsyboxPlugin;
+      korri-bitsybox-program = bitsyboxPackage;
       bitsybox = bitsyboxPackage;
-      korri-plugin-pyxel = pyxel.plugin;
-      pyxel = pyxel.package;
+      korri-pyxel-program = pyxelPackage;
+      pyxel = pyxelPackage;
       # Off-device acceptance tools, not plugins or game-runtime dependencies.
       korri-libretro-native-probe = libretroNativeProbe;
       korri-pyxel-native-probe = pyxelNativeProbe;
-      korri-plugin-solarus = solarusPlugin;
+      korri-solarus-program = solarusPackage;
       solarus = solarusPackage;
       cemu = cemuPackage;
-      korri-plugin-cemu = cemuPlugin;
+      korri-cemu-program = cemuPackage;
       eden = edenPackage;
       eden-bench = edenBench;
-      korri-plugin-eden = edenPlugin;
-      korri-plugin-zquest-classic = zquestPlugin;
+      korri-eden-program = edenPackage;
+      korri-zquest-classic-program = zquestLauncher;
       zquest-classic = zquestLauncher;
       zquest-classic-source = import ./zquest-source-release.nix {
         inherit pkgs;
         engine = zquestEngine;
       };
-      korri-plugin-gamescope = gamescopePlugin;
+      korri-gamescope-program = gamescopeProgram;
       gamescope = gamescopePackage;
-      korri-plugin-fex = fexPlugin;
-      korri-plugin-proton = protonPlugin;
-      korri-plugin-steam = steamPlugin;
-      korri-plugin-pico8 = pico8Plugin;
-      korri-plugin-itchio = itchioPlugin;
-      korri-plugin-tic80gallery = tic80GalleryPlugin;
-      korri-plugin-wasm4gallery = wasm4GalleryPlugin;
-      korri-plugin-lowresnxgallery = lowresnxGalleryPlugin;
-      korri-plugin-puzzlescript = puzzlescriptPlugin;
-      korri-plugin-pyxelgallery = pyxelGalleryPlugin;
-      korri-plugin-homebrewhub = homebrewhubPlugin;
-      korri-plugin-android-app = androidAppPlugin;
-      korri-plugin-retrobrews = retrobrewsPlugin;
-      korri-plugin-steamgriddb = steamgriddbPlugin;
-      korri-plugin-unreal = unrealPlugin;
-      korri-plugin-sandbox = sandboxPlugin;
-      korri-plugin-starter-pack = starterPack;
-      starter-pack-cartridges = starterPackDefinition.packages.cartridges;
+      korri-fex-program = fexProgram;
+      korri-proton-program = protonProgram;
+      korri-steam-program = steamProgram;
+      korri-starter-pack-program = starterPackCartridges;
+      starter-pack-cartridges = starterPackCartridges;
       korri-cemu-bench = cemuBench;
       korri-cache = cacheTool;
       korri-plugin-churn-check = churnCheck;
@@ -444,15 +318,15 @@ flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
       }
       // {
         korri-eden-bench = edenBench;
+        korri-eden-plugin = folderCheck "eden" {
+          programs.korri-eden-program = edenPackage;
+        };
         korri-eden-package = import ./eden-check.nix {
           inherit pkgs edenPackage;
-          package = edenPlugin;
-          contract = pluginContract;
         };
         korri-eden-admission = import ./eden-admission.nix {
           inherit pkgs;
-          package = edenPlugin;
-          hostPackage = korri.packages.${system}.korri-plugin-host;
+          program = edenPackage;
           korridPackage = korri.packages.${system}.korrid;
         };
         korri-plugin-builder = korri.lib.${system}.pluginBuilderCheck { inherit pkgs; };
@@ -461,17 +335,19 @@ flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
           packages = fantasyCorePackages;
           contract = pluginContract;
         };
+        korri-pyxel-plugin = folderCheck "pyxel" {
+          programs.korri-pyxel-program = pyxelPackage;
+          tests = [ ];
+        };
         korri-pyxel-native = import ../plugins/pyxel/check.nix {
           inherit pkgs;
-          package = pyxel.plugin;
+          program = pyxelPackage;
           contract = pluginContract;
         };
         korri-fantasy-runner-admission = import ./fantasy-runner-admission.nix {
           inherit pkgs;
           hostPackage = korri.packages.${system}.korri-plugin-host;
-          packages = fantasyCorePackages // {
-            pyxel = pyxel.plugin;
-          };
+          packages = fantasyCorePackages;
         };
         korri-ssh-upstream = (import ../plugins/ssh/upstream.nix { inherit pkgs; }).report;
         korri-ssh-folder = import ../plugins/ssh/check.nix {
@@ -544,18 +420,27 @@ flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
               jq -e '.id == "@korri:fake08" and .desired.state == "Enabled" and .previous == null' receipt.json
               touch "$out"
             '';
+        korri-fex-plugin = folderCheck "fex" {
+          programs.korri-fex-program = fexProgram;
+        };
+        korri-proton-plugin = folderCheck "proton" {
+          programs.korri-proton-program = protonProgram;
+        };
+        korri-steam-plugin = folderCheck "steam" {
+          programs.korri-steam-program = steamProgram;
+        };
         korri-fex-package = import ../plugins/fex/packages/plugin-check.nix {
           inherit pkgs;
-          plugin = fexPlugin;
+          program = fexProgram;
         };
         korri-proton-package = import ../plugins/proton/packages/plugin-check.nix {
-          inherit pkgs;
-          plugin = protonPlugin;
-          inherit protonToolName;
+          inherit pkgs protonToolName;
+          program = protonProgram;
         };
         korri-steam-package = import ../plugins/steam/packages/plugin-check.nix {
-          inherit pkgs fexPlugin protonPlugin;
-          plugin = steamPlugin;
+          inherit pkgs;
+          program = steamProgram;
+          fexProgram = fexProgram;
         };
         korri-fex-source = import ../plugins/fex/packages/check.nix { inherit pkgs; };
         korri-proton-source = import ../plugins/proton/packages/check.nix { inherit pkgs; };
@@ -577,86 +462,82 @@ flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
           inherit pkgs;
           engineMap = ../plugins/steam/engine-host/map;
         };
-        korri-pico8-plugin = acquisitionCheck "pico8" pico8Plugin;
-        korri-itchio-plugin = acquisitionCheck "itchio" itchioPlugin;
-        korri-tic80gallery-plugin = acquisitionCheck "tic80gallery" tic80GalleryPlugin;
-        korri-wasm4gallery-plugin = acquisitionCheck "wasm4gallery" wasm4GalleryPlugin;
-        korri-lowresnxgallery-plugin = acquisitionCheck "lowresnxgallery" lowresnxGalleryPlugin;
-        korri-puzzlescript-plugin = acquisitionCheck "puzzlescript" puzzlescriptPlugin;
-        korri-pyxelgallery-plugin = acquisitionCheck "pyxelgallery" pyxelGalleryPlugin;
-        korri-homebrewhub-plugin = acquisitionCheck "homebrewhub" homebrewhubPlugin;
-        korri-retrobrews-plugin = acquisitionCheck "retrobrews" retrobrewsPlugin;
-        korri-steamgriddb-plugin = acquisitionCheck "steamgriddb" steamgriddbPlugin;
-        korri-unreal-plugin = import ./unreal-check.nix {
-          inherit pkgs;
-          package = unrealPlugin;
-          contract = pluginContract;
-          hostPackage = korri.packages.${system}.korri-plugin-host;
+        korri-pico8-plugin = folderCheck "pico8" { };
+        korri-itchio-plugin = folderCheck "itchio" { };
+        korri-tic80gallery-plugin = folderCheck "tic80gallery" { };
+        korri-wasm4gallery-plugin = folderCheck "wasm4gallery" { };
+        korri-lowresnxgallery-plugin = folderCheck "lowresnxgallery" { };
+        korri-puzzlescript-plugin = folderCheck "puzzlescript" { };
+        korri-pyxelgallery-plugin = folderCheck "pyxelgallery" { };
+        korri-homebrewhub-plugin = folderCheck "homebrewhub" { };
+        korri-retrobrews-plugin = folderCheck "retrobrews" { };
+        korri-steamgriddb-plugin = folderCheck "steamgriddb" { };
+        korri-unreal-plugin = folderCheck "unreal" { };
+        korri-sandbox-plugin = folderCheck "sandbox" { };
+        korri-android-app-plugin = folderCheck "android-app" { };
+        korri-gamescope-plugin = folderCheck "gamescope" {
+          programs.korri-gamescope-program = gamescopeProgram;
+          tests = [ "compose.test.ts" ];
         };
-        korri-sandbox-plugin = import ./sandbox-check.nix {
+        korri-gamescope-program = import ./gamescope-check.nix {
           inherit pkgs;
-          package = sandboxPlugin;
-          contract = pluginContract;
-          hostPackage = korri.packages.${system}.korri-plugin-host;
+          program = gamescopeProgram;
         };
-        korri-gamescope-plugin = import ./gamescope-check.nix {
-          inherit pkgs gamescopePackage;
-          package = gamescopePlugin;
-          contract = pluginContract;
+        korri-cemu-plugin = folderCheck "cemu" {
+          programs.korri-cemu-program = cemuPackage;
         };
         korri-cemu-package = import ./cemu-check.nix {
           inherit cemuPackage;
           pkgs = heldPkgs;
-          package = cemuPlugin;
-          contract = pluginContract;
         };
         korri-cemu-admission = import ./cemu-admission.nix {
           pkgs = heldPkgs;
-          package = cemuPlugin;
-          hostPackage = korri.packages.${system}.korri-plugin-host;
+          program = cemuPackage;
           korridPackage = korri.packages.${system}.korrid;
+        };
+        korri-bitsybox-folder = folderCheck "bitsybox" {
+          programs.korri-bitsybox-program = bitsyboxPackage;
+          tests = [ ];
         };
         korri-bitsybox-plugin = import ../plugins/bitsybox/check.nix {
           inherit pkgs;
-          package = bitsyboxPlugin;
+          program = bitsyboxPackage;
           contract = pluginContract;
-          hostPackage = korri.packages.${system}.korri-plugin-host;
           korridPackage = korri.packages.${system}.korrid;
+        };
+        korri-solarus-folder = folderCheck "solarus" {
+          programs.korri-solarus-program = solarusPackage;
         };
         korri-solarus-plugin = import ./solarus-check.nix {
           inherit pkgs solarusPackage;
-          package = solarusPlugin;
           contract = pluginContract;
-          hostPackage = korri.packages.${system}.korri-plugin-host;
           korridPackage = korri.packages.${system}.korrid;
         };
         korri-starter-pack-solarus-runtime = import ./solarus-starter-runtime-check.nix {
           inherit pkgs solarusPackage;
-          cartridges = starterPackDefinition.packages.cartridges;
+          cartridges = starterPackCartridges;
+        };
+        korri-zquest-classic-folder = folderCheck "zquest-classic" {
+          programs.korri-zquest-classic-program = zquestLauncher;
         };
         korri-zquest-classic-plugin = import ./zquest-check.nix {
           inherit pkgs;
-          package = zquestPlugin;
+          program = zquestLauncher;
           engine = zquestEngine;
           contract = pluginContract;
-          hostPackage = korri.packages.${system}.korri-plugin-host;
           korridPackage = korri.packages.${system}.korrid;
         };
         korri-starter-pack-lantern-hollow = import ./lantern-hollow-check.nix {
           inherit pkgs;
           engine = zquestEngine;
-          cartridges = starterPackDefinition.packages.cartridges;
+          cartridges = starterPackCartridges;
+        };
+        korri-starter-pack-plugin = folderCheck "starter-pack" {
+          programs.korri-starter-pack-program = starterPackCartridges;
         };
         korri-starter-pack-package = import ./starter-pack-check.nix {
-          inherit pkgs solarusPlugin zquestPlugin;
-          package = starterPack;
-          cartridges = starterPackDefinition.packages.cartridges;
-          fake08Plugin = libretro.packages.korri-plugin-fake08;
-        };
-        korri-starter-pack-admission = import ./starter-pack-admission.nix {
-          inherit pkgs solarusPlugin zquestPlugin;
-          package = starterPack;
-          fake08Plugin = libretro.packages.korri-plugin-fake08;
+          inherit pkgs;
+          cartridges = starterPackCartridges;
           hostPackage = korri.packages.${system}.korri-plugin-host;
         };
         korri-libretro-netplay = import ../plugins/libretro/netplay-check.nix {

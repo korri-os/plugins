@@ -52,9 +52,10 @@ def wait_for_window(process, timeout=60):
         time.sleep(0.05)
 
 
-def runtime(package, external=None, expected_hash=None, start_probe=None, korrid=None):
-    package = Path(package)
-    manifest = json.loads((package / "manifest.json").read_text())
+def runtime(folder, program, external=None, expected_hash=None, start_probe=None, korrid=None):
+    # The plugin folder and its `pyxel` program (Core ADR 0107).
+    folder = Path(folder)
+    files = {"pyxel/pyxel": f"{program}/bin/korri-pyxel"}
     supplied = (
         json.loads(os.environ["KORRI_NATIVE_PROBE_INPUT"])
         if os.environ.get("KORRI_NATIVE_PROBE_INPUT")
@@ -70,7 +71,7 @@ def runtime(package, external=None, expected_hash=None, start_probe=None, korrid
         assert Path(supplied["contentPath"]).resolve() == Path(external).resolve(), (
             "Supplied route differs from selected content"
         )
-    program = supplied["program"] if supplied else manifest["files"]["pyxel"]
+    program = supplied["program"] if supplied else files["pyxel/pyxel"]
     proof = None
     if external or os.environ.get("KORRI_NATIVE_PROOF_DIR"):
         proof = Path(
@@ -117,7 +118,7 @@ def runtime(package, external=None, expected_hash=None, start_probe=None, korrid
                 "accountRoot": str(root),
                 "saveRoot": str(root / "save"),
                 "cacheRoot": str(root / "cache"),
-                "files": manifest["files"],
+                "files": files,
                 "artifacts": {},
             }
             if supplied:
@@ -129,7 +130,7 @@ def runtime(package, external=None, expected_hash=None, start_probe=None, korrid
                     [
                         "bun",
                         str(HERE.parent / "libretro/native-check/plan.ts"),
-                        str(package),
+                        str(folder),
                         json.dumps(request),
                     ],
                     check=False,
@@ -344,16 +345,17 @@ def runtime(package, external=None, expected_hash=None, start_probe=None, korrid
 
 
 if __name__ == "__main__":
-    if len(sys.argv) == 5 and sys.argv[2] in ("x86_64-linux", "aarch64-linux"):
+    if len(sys.argv) == 6 and sys.argv[3] in ("x86_64-linux", "aarch64-linux"):
         # This is an acceptance allowlist, never a restriction on local play.
         reviewed = os.environ.get(
             "KORRI_PYXEL_REVIEWED_SHA256",
             "250ababacc8f8b50a0e12c30e966b81e6aea1d8559e065a9a734baf59ba82be9",
         )
-        runtime(sys.argv[1], sys.argv[4], reviewed, korrid=sys.argv[3])
+        runtime(sys.argv[1], sys.argv[2], sys.argv[5], reviewed, korrid=sys.argv[4])
     else:
         runtime(
             sys.argv[1],
-            *(sys.argv[2:4]),
+            sys.argv[2],
+            *(sys.argv[3:5]),
             start_probe=os.environ.get("KORRI_START_PROBE"),
         )

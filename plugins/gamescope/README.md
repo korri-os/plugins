@@ -15,7 +15,8 @@ Korri contract exports it. The launch output type
 comes from the pinned generated contract. Do not advance Core to an unlanded
 branch to obtain the new request type.
 
-The command is the manifest's named `files.gamescope`. Arguments are, in
+The command is the program file `gamescope/gamescope` (`programs` in
+`plugin.ts`, built by `program.nix`). Arguments are, in
 this fixed order:
 
 1. `--backend wayland --fullscreen --expose-wayland`.

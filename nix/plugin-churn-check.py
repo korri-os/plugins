@@ -100,13 +100,16 @@ def evaluate(publisher, korri, system, selection):
     identity = 'package: { output = toString package; derivation = package.drvPath; }'
     packages = subprocess.run(
         command + [f'path:{publisher}#packages.{system}', '--apply', f'''p:
-          # Core ADR 0117: SSH, Sunshine, Tailscale and the viewer are plugin
-          # folders, not outputs here; Core's images still seed their
-          # published archives, which this check does not build.
+          # Core ADR 0107, 0117: these are plugin folders, not outputs here;
+          # Core's images still seed their published archives, which this
+          # check does not build.
           let names = builtins.filter (name: p ? ${{name}}) (import {json.dumps(str(selection))} {{
             plugins = builtins.mapAttrs (name: _: name) p // builtins.listToAttrs (map
               (name: {{ inherit name; value = name; }})
-              [ "korri-plugin-ssh" "korri-plugin-sunshine" "korri-plugin-tailscale" "korri-plugin-viewer" ]);
+              [ "korri-plugin-ssh" "korri-plugin-sunshine" "korri-plugin-tailscale" "korri-plugin-viewer"
+              "korri-plugin-gamescope" "korri-plugin-steam" "korri-plugin-fex" "korri-plugin-proton"
+              "korri-plugin-solarus" "korri-plugin-zquest-classic" "korri-plugin-starter-pack"
+              "korri-plugin-homebrewhub" "korri-plugin-retrobrews" "korri-plugin-pico8" "korri-plugin-sandbox" ]);
           }}).thor;
           in builtins.listToAttrs (map (name: {{
             inherit name; value = ({identity}) p.${{name}};

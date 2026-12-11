@@ -284,7 +284,7 @@ input admission or the game's player slot.
 ## Build-host checks
 
 ```sh
-nix build --no-link .#packages.aarch64-linux.korri-plugin-eden \
+nix build --no-link .#packages.aarch64-linux.korri-eden-program \
   .#checks.aarch64-linux.korri-eden-package \
   .#checks.aarch64-linux.korri-eden-admission
 nix build --no-link .#checks.x86_64-linux.korri-eden-package \

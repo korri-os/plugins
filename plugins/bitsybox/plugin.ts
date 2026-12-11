@@ -16,9 +16,17 @@ export const systems = {
   },
 }
 
+// Core ADR 0107: the folder's one program; references are <program>/<path key>.
+export const programs = {
+  bitsybox: {
+    nix: { flake: "../..#korri-bitsybox-program" },
+    paths: { bitsybox: "bin/bitsybox" },
+  },
+}
+
 export const runners = {
   bitsybox: {
-    program: "bitsybox",
+    program: "bitsybox/bitsybox",
     systems: ["bitsy"],
   },
 }

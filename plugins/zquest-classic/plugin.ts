@@ -20,9 +20,16 @@ export const systems = {
     externalIds: { wikidata: ["Q122171496"] },
   },
 }
+// Core ADR 0107: the folder's one program; references are <program>/<path key>.
+export const programs = {
+  "zquest-classic": {
+    nix: { flake: "../..#korri-zquest-classic-program" },
+    paths: { zplayer: "bin/zplayer" },
+  },
+}
 export const runners = {
   zplayer: {
-    program: "zplayer",
+    program: "zquest-classic/zplayer",
     systems: ["zelda-classic"],
   },
 }

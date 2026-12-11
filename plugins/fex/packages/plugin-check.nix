@@ -1,25 +1,20 @@
-# Package checks for the built plugin. Build for the target system on a
-# build machine; nothing here downloads the rootfs.
-{ pkgs, plugin }:
-pkgs.runCommand "fex-plugin-package-check"
+# Checks of the folder's `fex` program (Core ADR 0107). Build for the target
+# system on a build machine; nothing here downloads the rootfs.
+# nix/folder-check.nix admits the folder.
+{ pkgs, program }:
+pkgs.runCommand "fex-program-check"
   {
     nativeBuildInputs = [ pkgs.python3 ];
   }
   ''
-    python3 - ${plugin} <<'PY'
+    python3 - ${program} <<'PY'
     import json
     from pathlib import Path
     import subprocess
     import sys
 
-    package = Path(sys.argv[1])
-    manifest = json.loads((package / 'manifest.json').read_text())
-    assert manifest['publisher'] == {'namespace': '@korri'}
-    assert manifest['sources'] == ['plugin.ts']
-    assert manifest['services'] == {}
-    assert 'requires' not in manifest
-    files = manifest['files']
-    assert sorted(files) == ['config', 'fex-unpack'], files
+    program = Path(sys.argv[1])
+    files = {'config': str(program / 'share/fex-emu'), 'fex-unpack': str(program / 'bin/fex-unpack')}
     config = Path(files['config'])
     assert json.loads((config / 'Config.json').read_text())['Config']['RootFS'] == 'ArchLinux'
     assert (config / 'AppConfig/steamwebhelper.json').is_file()

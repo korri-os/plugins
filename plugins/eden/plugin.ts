@@ -19,8 +19,15 @@ export const systems = {
     content: { extensions: ["nsp", "xci"] },
   },
 }
+// Core ADR 0107: the folder's one program; references are <program>/<path key>.
+export const programs = {
+  eden: {
+    nix: { flake: "../..#korri-eden-program" },
+    paths: { eden: "bin/eden" },
+  },
+}
 export const runners = {
-  eden: { program: "eden", systems: ["switch"] },
+  eden: { program: "eden/eden", systems: ["switch"] },
 }
 
 function prepareLaunch(input: PluginLaunchInput): LaunchOutput {

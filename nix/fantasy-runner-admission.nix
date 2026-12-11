@@ -1,5 +1,7 @@
-# Real host admission for the five selected runner packages. Native execution
-# has separate checks; this gate never starts a game or installs on a device.
+# Real host admission for the four libretro fantasy runner packages (TIC-80,
+# WASM-4, LowRes NX, PuzzleScript). Pyxel is a plugin folder (Core ADR 0107).
+# Native execution has separate checks; this gate never starts a game or
+# installs on a device.
 {
   pkgs,
   hostPackage,

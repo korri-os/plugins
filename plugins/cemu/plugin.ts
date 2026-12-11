@@ -19,8 +19,15 @@ export const systems = {
     content: { extensions: ["wua", "wud", "wux", "rpx", "wuhb"] },
   },
 }
+// Core ADR 0107: the folder's one program; references are <program>/<path key>.
+export const programs = {
+  cemu: {
+    nix: { flake: "../..#korri-cemu-program" },
+    paths: { cemu: "bin/cemu" },
+  },
+}
 export const runners = {
-  cemu: { program: "cemu", systems: ["wiiu"] },
+  cemu: { program: "cemu/cemu", systems: ["wiiu"] },
 }
 
 function prepareLaunch(input: PluginLaunchInput): LaunchOutput {

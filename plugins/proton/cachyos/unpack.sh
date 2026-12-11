@@ -1,7 +1,7 @@
 # cachyos-unpack <work-dir> <release.tar.xz>
 #
 # Unpack the verified Proton-CachyOS arm64 release that korrid downloaded,
-# ready to link from Steam's compatibilitytools.d. plugin.nix substitutes the
+# ready to link from Steam's compatibilitytools.d. program.nix substitutes the
 # compatibilitytool.vdf path. korrid owns the download, the hash check, the
 # work directory, the read-only flip, the sync and the rename to the ready
 # directory. This program writes only under <work-dir>.

@@ -22,9 +22,17 @@ export const systems = {
   },
 }
 
+// Core ADR 0107: the folder's one program; references are <program>/<path key>.
+export const programs = {
+  pyxel: {
+    nix: { flake: "../..#korri-pyxel-program" },
+    paths: { pyxel: "bin/korri-pyxel" },
+  },
+}
+
 export const runners = {
   pyxel: {
-    program: "pyxel",
+    program: "pyxel/pyxel",
     systems: ["pyxel"],
   },
 }

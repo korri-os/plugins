@@ -51,12 +51,12 @@ is original CC0 test code only.
 
 ## Integration and focused checks
 
-Import `./default.nix { inherit pkgs mkPlugin; }` for `package` (native bootstrap)
-and `plugin` (ordinary signed-plugin candidate). The source filter ships only
-`plugin.ts`, never its tests. Parent publisher wiring exports these as `pyxel`
-and `korri-plugin-pyxel`.
+`@korri:pyxel` is a plugin folder (Core ADR 0107): `plugin.ts` names one
+program, `pyxel` (`./package.nix`), exported as `pyxel` and
+`korri-pyxel-program`. `nix/folder-check.nix` admits the folder as a device
+does.
 
-`./check.nix { inherit pkgs contract; package = pyxel.plugin; }` runs strict
+`./check.nix { inherit pkgs contract program; }` runs strict
 TypeScript, launch refusals and real native multi-module `.pyxapp` execution.
 It uses Xvfb/Openbox and software Mesa on the **build host**. It checks
 fullscreen, native frame progress, an injected SDL Start event, Escape/clean
@@ -67,10 +67,10 @@ original outside/sibling fixture. These tests do not prove hardware mapping.
 The optional `./probe.nix { inherit pkgs; }` produces:
 
 ```
-korri-pyxel-native-probe PLUGIN_PACKAGE ARCHITECTURE KORRID ACQUIRED_CONTENT
+korri-pyxel-native-probe PLUGIN_FOLDER PYXEL_PROGRAM ARCHITECTURE KORRID ACQUIRED_CONTENT
 ```
 
-It calls the supplied `korrid plugin-run` on that exact package and reviewed
+It calls the supplied `korrid plugin-run` on that exact folder and reviewed
 content. The default acceptance hash is Space Rescue v2.9.9:
 `250ababacc8f8b50a0e12c30e966b81e6aea1d8559e065a9a734baf59ba82be9`.
 It does not assert other downloaded carts are compatible. This probe is a

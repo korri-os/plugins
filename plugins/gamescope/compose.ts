@@ -257,9 +257,9 @@ export function composeLaunch(input: PluginComposeInput): PluginLaunchOutput {
   if (input.modifierId !== "@korri:gamescope/default") {
     throw new ComposeError("gamescope-modifier", "Unknown Gamescope modifier contribution")
   }
-  const command = input.files?.gamescope
+  const command = input.files?.["gamescope/gamescope"]
   if (typeof command !== "string" || !command.startsWith("/") || command.includes("\0")) {
-    throw new ComposeError("gamescope-file", "Gamescope requires an absolute named gamescope file")
+    throw new ComposeError("gamescope-file", "Gamescope requires an absolute gamescope/gamescope program file")
   }
   // Korrid validates and skips bad paths first. Direct callers receive the
   // same warn-and-skip behaviour, never the old setting refusal codes.

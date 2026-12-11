@@ -66,9 +66,9 @@ it is not installed in either shipping output.
 ## Focused checks (build hosts only)
 
 ```sh
-nix build --no-link .#packages.x86_64-linux.korri-plugin-bitsybox \
+nix build --no-link .#packages.x86_64-linux.korri-bitsybox-program \
   .#checks.x86_64-linux.korri-bitsybox-plugin
-nix build --no-link .#packages.aarch64-linux.korri-plugin-bitsybox \
+nix build --no-link .#packages.aarch64-linux.korri-bitsybox-program \
   .#checks.aarch64-linux.korri-bitsybox-plugin
 ```
 

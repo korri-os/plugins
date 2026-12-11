@@ -11,9 +11,11 @@ It includes no PICO-8 application, emulator, native service, or installer.
 
 ## Use the cartridges
 
-The Korri plugin requires the separate `@korri:fake08`, `@korri:solarus` and `@korri:zquest-classic` plugins.
-Core must approve each exact package under its own publisher binding before activation.
-Enabling the approved pack activates its exact runtimes first.
+The Korri plugin plays its games with the `@korri:fake08`, `@korri:solarus` and
+`@korri:zquest-classic` plugins. It does not require them: a plugin folder has
+no `requires` yet (Core ADR 0107, "Not built yet"), so the old exact
+dependency on their builds is gone. A game whose system no plugin on the
+device runs is in the library but cannot start until that plugin is there.
 The standalone cartridge output has no player dependency; supply a compatible player when using it alone.
 Copy the complete pack to the device.
 Keep `CREDITS.md`, `CC-BY-NC-SA-4.0.txt` and `notices/` with the content when sharing it.
@@ -103,23 +105,16 @@ Published licenses do not independently prove every contributor's ownership or g
 `plugin.ts` exports identity and declared games (Core ADR 0003).
 Each of the 27 games names its `CREDITS.md` title, its system and the
 SHA-256 hash from `SHA256SUMS`. Each release points to its content through
-`file: { packageFile: "cartridges", path: "<file name>" }`, where `cartridges`
-is the manifest's `files` key for `share/starter-pack/cartridges`. It lists no
-`artifacts`; the hash stays the SHA-256 of the content file. Installed and
-enabled, the pack's games appear in the library without a paired library folder.
+`file: { packageFile: "starter-pack/cartridges", path: "<file name>" }`, where
+`starter-pack/cartridges` is the path `share/starter-pack/cartridges` of the
+folder's one program, `starter-pack` (Core ADR 0107; flake output
+`korri-starter-pack-program`, the cartridge payload). It lists no
+`artifacts`; the hash stays the SHA-256 of the content file. Installed, the
+pack's games appear in the library without a paired library folder.
 `intoruins_main.p8.png` is Into Ruins' companion cartridge and is not declared.
-`plugin.nix` uses the existing native `packages`, `files` and `requires` fields.
-Dependencies name exact FAKE-08, Solarus and ZQuest Classic Korri plugin outputs, not raw cores,
-engines or frontend packages.
-Core's supported builder generates the plugin manifest.
-The `files.cartridges` entry names the packaged cartridge directory.
-The other named files expose credits, license, notices, checksums and these instructions.
-There are no runner, discovery, service or permission contributions.
+The program's other paths name credits, license, notices, checksums and these
+instructions. There are no runner, discovery, service or permission
+contributions.
 
-This package claims `@korri:starter-pack` with the displayed title `Starter pack`.
-That manifest claim alone establishes no device trust.
-Building does not sign or publish a cache, configure a signing key, install trust or approve device installation.
-Normal signature checks and exact-package approval remain required for plugin installation.
-This pack, FAKE-08, Solarus and ZQuest Classic need approval for their exact outputs under the
-administrator's `@korri` publisher binding.
-No command in this package installs that trust binding.
+The folder is `@korri:starter-pack` with the displayed title `Starter pack`.
+A plugin folder runs with full trust and nothing approves it (Core ADR 0117).

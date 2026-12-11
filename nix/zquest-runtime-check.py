@@ -25,10 +25,11 @@ from PIL import Image
 # plugin's plan and program, not the wrap, so it opts out explicitly.
 COMPOSITION = {"modifiers": [], "withoutBubblewrap": True}
 
-package, engine, korrid, system, fixtures, public_fixture = sys.argv[1:]
-package, engine = Path(package), Path(engine)
-manifest = json.loads((package / "manifest.json").read_text())
-launcher = Path(manifest["files"]["zplayer"])
+folder, program, engine, korrid, system, fixtures, public_fixture = sys.argv[1:]
+# The plugin folder and its `zquest-classic` program (Core ADR 0107).
+folder, engine = Path(folder), Path(engine)
+files = {"zquest-classic/zplayer": f"{program}/bin/zplayer"}
+launcher = Path(files["zquest-classic/zplayer"])
 executable = engine / "bin/zplayer"
 header = executable.read_bytes()[:20]
 assert header[:6] == b"\x7fELF\x02\x01", header
@@ -114,13 +115,13 @@ def command(quest, account):
         "accountRoot": str(account),
         "saveRoot": str(account / "saves/public-room"),
         "cacheRoot": str(root / "cache"),
-        "files": manifest["files"],
+        "files": files,
         "artifacts": {},
     }
     return [
         korrid,
         "plugin-run",
-        str(package / "plugin.ts"),
+        str(folder / "plugin.ts"),
         json.dumps(request),
         json.dumps(COMPOSITION),
         "fixture",

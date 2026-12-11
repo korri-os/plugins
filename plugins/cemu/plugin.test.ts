@@ -12,7 +12,7 @@ const input: PluginLaunchInput = {
   accountRoot: "/accounts/Player One", saveRoot: "/saves/game", cacheRoot: "/cache",
   files: {}, artifacts: {},
 }
-assert.equal(runners.cemu.program, "cemu")
+assert.equal(runners.cemu.program, "cemu/cemu")
 const plan = handlers["launch.prepare"](input)
 assert.deepEqual(plan, {
   command: input.program,

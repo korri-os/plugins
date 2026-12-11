@@ -212,7 +212,7 @@ predate it. The local source delta is the patch file beside `package.nix`.
 ## Checks and installation boundary
 
 ```sh
-nix build --no-link .#packages.aarch64-linux.cemu .#packages.aarch64-linux.korri-plugin-cemu
+nix build --no-link .#packages.aarch64-linux.cemu .#packages.aarch64-linux.korri-cemu-program
 nix build --no-link .#checks.aarch64-linux.korri-cemu-package .#checks.aarch64-linux.korri-cemu-admission
 nix build --no-link .#checks.x86_64-linux.korri-cemu-package .#checks.x86_64-linux.korri-cemu-admission
 ```

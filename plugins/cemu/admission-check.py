@@ -1,20 +1,15 @@
-"""Use Core's real admission evaluator and sandbox/executor, never install a plugin."""
+"""Run the folder's plugin.ts in Core's real sandbox/executor, never install a plugin.
+
+nix/folder-check.nix admits the folder as a device does (Core ADR 0107)."""
 import json
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 
-package, host, korrid, record = sys.argv[1:]
-manifest = json.loads((Path(package) / "manifest.json").read_text())
-assert manifest["publisher"] == {"namespace": "@korri"}
-assert manifest["sources"] == ["plugin.ts"]
-assert manifest["files"] == {"cemu": manifest["packages"]["cemu"] + "/bin/cemu"}
-assert manifest["services"] == {} and manifest["ports"] == {}
-receipt = json.loads(subprocess.check_output([
-    host, "seed", package, "https://cache.example.invalid"], text=True, timeout=30))
-assert receipt["id"] == "@korri:cemu"
-assert receipt["desired"] == {"state": "Enabled"}
+folder, program, korrid, record = sys.argv[1:]
+files = {"cemu/cemu": program + "/bin/cemu"}
+assert Path(files["cemu/cemu"]).is_file()
 with tempfile.TemporaryDirectory(prefix="cemu-contract-") as work:
     for account in ("Player One", "Player Two"):
         home = str(Path(work) / account)
@@ -22,9 +17,9 @@ with tempfile.TemporaryDirectory(prefix="cemu-contract-") as work:
         content = "/games/Title '; $(exit 21).wua"
         launch = dict(runnerId="@korri:cemu/cemu", program=record, contentPath=content,
                       accountRoot=home, saveRoot=saves, cacheRoot=work + "/cache",
-                      files=manifest["files"], artifacts={})
+                      files=files, artifacts={})
         def run(value):
-            return subprocess.run([korrid, "plugin-run", package + "/plugin.ts", json.dumps(value),
+            return subprocess.run([korrid, "plugin-run", folder + "/plugin.ts", json.dumps(value),
                                    '{"modifiers":[]}', "fixture"],
                                   capture_output=True, text=True, timeout=30)
         result = run(launch)
@@ -37,4 +32,4 @@ with tempfile.TemporaryDirectory(prefix="cemu-contract-") as work:
                         dict(overrides={"settings": {"plugin": {"fullscreen": False}}})]:
             rejected = run(launch | invalid)
             assert rejected.returncode != 0 and not rejected.stdout
-print("Cemu manifest, host admission and real sandbox launch passed for two accounts")
+print("Cemu folder: real sandbox launch passed for two accounts")

@@ -71,6 +71,21 @@ const LEGACYCOMPAT_FILE = {
 const STEAM_RUNTIME_KEY = "steam-runtime"
 const STEAM_RUNTIME_VERSION = "4.0.20261021.265997"
 const STEAM_RUNTIME_IMAGES = `https://repo.steampowered.com/steamrt4/images/${STEAM_RUNTIME_VERSION}`
+// Core ADR 0107: the folder's one program; references are <program>/<path key>.
+// korrid starts `steam/korri-steam-host` as the engine runner's host.
+export const programs = {
+  steam: {
+    nix: { flake: "../..#korri-steam-program" },
+    paths: {
+      "steam-session": "bin/steam-session",
+      "korri-steam-host": "bin/korri-steam-host",
+      "steam-engine-session": "bin/steam-engine-session",
+      "steam-legacycompat-unpack": "bin/steam-legacycompat-unpack",
+      "steam-runtime-unpack": "bin/steam-runtime-unpack",
+    },
+  },
+}
+
 export const artifacts = {
   "steam-runtime": {
     title: "Steam Linux Runtime 4.0 (Valve)",
@@ -96,7 +111,7 @@ export const artifacts = {
         ],
       },
     },
-    unpack: "steam-runtime-unpack",
+    unpack: "steam/steam-runtime-unpack",
   },
   "engine-package": {
     title: "Steam engine (Valve)",
@@ -145,7 +160,7 @@ export const artifacts = {
         ],
       },
     },
-    unpack: "steam-legacycompat-unpack",
+    unpack: "steam/steam-legacycompat-unpack",
   },
 }
 
@@ -161,7 +176,7 @@ const FEX_CHOICES = ["@korri:fex/rootfs"]
 
 export const runners = {
   steam: {
-    program: "steam-session",
+    program: "steam/steam-session",
     systems: ["steam"],
     steps: [
       { key: "start-steam", label: "Starting Steam" },
@@ -180,7 +195,7 @@ export const runners = {
   // the client runner above stays the default. korrid runs korri-steam-host
   // beside the game; steam-engine-session plays the game through Proton.
   engine: {
-    program: "steam-engine-session",
+    program: "steam/steam-engine-session",
     systems: ["steam"],
     platforms: ["aarch64-linux", "x86_64-linux"],
     steps: [
@@ -324,7 +339,8 @@ function steamLaunch(
   // no FEX. The config file is the FEX plugin's own, beside its artifact.
   if (input.artifacts[chosen.fex]) {
     const fexPlugin = chosen.fex.slice(0, chosen.fex.indexOf("/"))
-    env.KORRI_FEX_CONFIG = requiredPath(input.files, `${fexPlugin}/config`)
+    // The FEX folder's `fex` program path `config` (Core ADR 0107).
+    env.KORRI_FEX_CONFIG = requiredPath(input.files, `${fexPlugin}/fex/config`)
     env.KORRI_FEX_ROOTFS = input.artifacts[chosen.fex]
   }
   return { command: input.program, args: [input.ref], env, directories: [folder], envUnset: [] }

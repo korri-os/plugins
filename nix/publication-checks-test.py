@@ -46,9 +46,14 @@ class PublicationChecksTest(unittest.TestCase):
     def test_product_defaults_select_existing_publisher_outputs(self):
         # Core selects catalog keys. Publisher outputs must use the same
         # canonical names, not a test-only alias for a differently named
-        # output. Core ADR 0117: SSH, Sunshine, Tailscale and the viewer are
-        # plugin folders; Core's images still seed their published archives.
-        folders = ["korri-plugin-ssh", "korri-plugin-sunshine", "korri-plugin-tailscale", "korri-plugin-viewer"]
+        # output. Core ADR 0107, 0117: these are plugin folders; Core's images
+        # still seed their published archives.
+        folders = [
+            "korri-plugin-ssh", "korri-plugin-sunshine", "korri-plugin-tailscale", "korri-plugin-viewer",
+            "korri-plugin-gamescope", "korri-plugin-steam", "korri-plugin-fex", "korri-plugin-proton",
+            "korri-plugin-solarus", "korri-plugin-zquest-classic", "korri-plugin-starter-pack",
+            "korri-plugin-homebrewhub", "korri-plugin-retrobrews", "korri-plugin-pico8", "korri-plugin-sandbox",
+        ]
         source = json.dumps("git+" + ROOT.as_uri())
         for system in selection.SYSTEMS:
             with self.subTest(system=system):
@@ -117,29 +122,30 @@ class PublicationChecksTest(unittest.TestCase):
     def test_native_gates_still_apply_to_their_packages(self):
         for mapping in self.mappings.values():
             for package, gate in (
-                ("korri-plugin-pyxel", "korri-pyxel-native"),
+                ("korri-pyxel-program", "korri-pyxel-native"),
                 ("korri-plugin-tic80", "korri-native-fantasy-runners"),
-                ("korri-plugin-cemu", "korri-cemu-package"),
+                ("korri-cemu-program", "korri-cemu-package"),
                 ("korri-sunshine-program", "sunshine-korri-input-seat-patch"),
             ):
                 self.assertIn(gate, selection.select_checks(mapping, [package]))
 
     def test_composed_packages_keep_dependency_gates(self):
         for mapping in self.mappings.values():
-            steam = selection.select_checks(mapping, ["korri-plugin-steam"])
+            steam = selection.select_checks(mapping, ["korri-steam-program"])
             self.assertIn("korri-fex-package", steam)
             self.assertIn("korri-proton-package", steam)
-            starter = selection.select_checks(mapping, ["korri-plugin-starter-pack"])
-            self.assertIn("korri-fake08-package", starter)
-            self.assertIn("korri-solarus-plugin", starter)
-            self.assertIn("korri-zquest-classic-plugin", starter)
+            # A plugin folder has no `requires` (Core ADR 0107): the pack's
+            # program gates only the pack.
+            starter = selection.select_checks(mapping, ["korri-starter-pack-program"])
+            self.assertIn("korri-starter-pack-package", starter)
+            self.assertNotIn("korri-fake08-package", starter)
 
     def test_empty_and_unknown_batches_fail_closed(self):
         for mapping in self.mappings.values():
             for batch in (
                 [],
                 ["missing"],
-                ["korri-plugin-pyxel", ".#checks.x86_64-linux.other"],
+                ["korri-pyxel-program", ".#checks.x86_64-linux.other"],
             ):
                 with self.assertRaises(ValueError):
                     selection.select_checks(mapping, batch)
@@ -147,9 +153,9 @@ class PublicationChecksTest(unittest.TestCase):
     def test_duplicate_packages_do_not_repeat_checks(self):
         for mapping in self.mappings.values():
             self.assertEqual(
-                selection.select_checks(mapping, ["korri-plugin-pyxel"]),
+                selection.select_checks(mapping, ["korri-pyxel-program"]),
                 selection.select_checks(
-                    mapping, ["korri-plugin-pyxel", "korri-plugin-pyxel"]
+                    mapping, ["korri-pyxel-program", "korri-pyxel-program"]
                 ),
             )
 
@@ -284,7 +290,7 @@ class PublicationPlatformsTest(unittest.TestCase):
         )
 
     def test_outputs_without_a_core_platform_restriction_are_not_skipped(self):
-        packages = ["korri-plugin-pico8", "korri-plugin-pyxel", "korri-plugin-starter-pack"]
+        packages = ["korri-plugin-mgba", "korri-pyxel-program", "korri-starter-pack-program"]
         for system in selection.SYSTEMS:
             with self.subTest(system=system):
                 self.assertEqual(

@@ -19,9 +19,17 @@ export const systems = {
   },
 }
 
+// Core ADR 0107: the folder's one program; references are <program>/<path key>.
+export const programs = {
+  solarus: {
+    nix: { flake: "../..#korri-solarus-program" },
+    paths: { solarus: "bin/solarus-run" },
+  },
+}
+
 export const runners = {
   solarus: {
-    program: "solarus",
+    program: "solarus/solarus",
     systems: ["solarus"],
   },
 }

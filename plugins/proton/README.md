@@ -7,9 +7,10 @@ segment only.
 
 ## Files
 
-A runner that names an artifact of this plugin, or lists this plugin's exact
-output in its `plugin.nix` `requires`,
-reads this file from its launch input under `@korri:proton/<key>`:
+`@korri:proton` is a plugin folder (Core ADR 0107). Its one program,
+`proton` (`program.nix`, flake output `korri-proton-program`), names this
+path. A runner that names an artifact of this plugin reads it from its launch
+input under `@korri:proton/proton/<key>`:
 
 | Key | File |
 |---|---|

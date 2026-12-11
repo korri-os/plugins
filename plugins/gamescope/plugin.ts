@@ -22,8 +22,19 @@ export const name = "gamescope"
 export const title = "Gamescope"
 export const description = "Runs a game in nested Gamescope with scaling and a frame-rate limit."
 
+// Core ADR 0107: the folder's one program; references are <program>/<path key>.
+export const programs = {
+  gamescope: {
+    nix: { flake: "../..#korri-gamescope-program" },
+    paths: {
+      gamescope: "bin/gamescope",
+      "display-change": "bin/gamescope-display-change",
+    },
+  },
+}
+
 export const modifiers = {
-  default: { displayChange: "display-change" },
+  default: { displayChange: "gamescope/display-change" },
 }
 export const handlers = {
   "launch.compose": composeLaunch,

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { accessSync, constants, mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { accessSync, constants, mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import process from "node:process"
@@ -16,19 +16,12 @@ const { handlers, name, runners, systems } = plugin
 assert.ok(!("discovery" in plugin))
 assert.ok(!("sessionControls" in plugin))
 
-const [packagePath, hostCli, korridCli, recordArguments] = process.argv.slice(2)
-assert(packagePath && hostCli && korridCli && recordArguments)
-const manifest = JSON.parse(readFileSync(join(packagePath, "manifest.json"), "utf8"))
-assert.deepEqual(manifest.publisher, { namespace: "@korri" })
-assert.deepEqual(manifest.sources, ["plugin.ts"])
-assert.equal(manifest.entry, "plugin.ts")
-assert.deepEqual(Object.keys(manifest.packages), ["solarus"])
-assert.deepEqual(manifest.files, {
-  solarus: join(manifest.packages.solarus, "bin/solarus-run"),
-})
-assert.deepEqual(manifest.services, {})
-assert.deepEqual(manifest.ports, {})
-accessSync(manifest.files.solarus, constants.X_OK)
+// The plugin folder and its `solarus` program (Core ADR 0107);
+// nix/folder-check.nix admits the folder as a device does.
+const [folder, program, korridCli, recordArguments] = process.argv.slice(2)
+assert(folder && program && korridCli && recordArguments)
+const files = { "solarus/solarus": join(program, "bin/solarus-run") }
+accessSync(files["solarus/solarus"], constants.X_OK)
 assert.equal(name, "solarus")
 assert.deepEqual(systems, {
   solarus: {
@@ -38,19 +31,10 @@ assert.deepEqual(systems, {
   },
 })
 assert.deepEqual(runners, {
-  solarus: { program: "solarus", systems: ["solarus"] },
+  solarus: { program: "solarus/solarus", systems: ["solarus"] },
 })
 assert.deepEqual(Object.keys(handlers), ["launch.prepare"])
 
-const admission = spawnSync(hostCli, [
-  "seed", packagePath, "https://cache.example.invalid",
-], { encoding: "utf8", timeout: 30_000 })
-assert.equal(admission.status, 0, admission.stderr)
-const receipt = JSON.parse(admission.stdout)
-assert.equal(receipt.id, "@korri:solarus")
-assert.equal(receipt.package, packagePath)
-assert.deepEqual(receipt.desired, { state: "Enabled" })
-assert.equal(receipt.previous, null)
 
 const work = mkdtempSync(join(tmpdir(), "solarus-contract-"))
 try {
@@ -68,7 +52,7 @@ try {
       accountRoot,
       saveRoot: join(accountRoot, "saves", "korri_plugin_test"),
       cacheRoot: join(work, "cache"),
-      files: manifest.files,
+      files,
       artifacts: {},
     }
     const expected = {
@@ -83,7 +67,7 @@ try {
       ...input, overrides: { settings: {} },
     }), expected)
     const launch = spawnSync(korridCli, [
-      "plugin-run", join(packagePath, "plugin.ts"), JSON.stringify(input),
+      "plugin-run", join(folder, "plugin.ts"), JSON.stringify(input),
       JSON.stringify(composition), "fixture",
     ], { encoding: "utf8", timeout: 30_000 })
     assert.equal(launch.status, 0, launch.stderr)
@@ -104,7 +88,7 @@ try {
       const invalid = { ...input, ...unsupported }
       assert.throws(() => handlers["launch.prepare"](invalid))
       const rejected = spawnSync(korridCli, [
-        "plugin-run", join(packagePath, "plugin.ts"), JSON.stringify(invalid),
+        "plugin-run", join(folder, "plugin.ts"), JSON.stringify(invalid),
         JSON.stringify(composition), "fixture",
       ], { encoding: "utf8", timeout: 30_000 })
       assert.notEqual(rejected.status, 0, `accepted ${JSON.stringify(unsupported)}; stderr=${rejected.stderr}; stdout=${rejected.stdout}`)
@@ -114,4 +98,4 @@ try {
 } finally {
   rmSync(work, { recursive: true, force: true })
 }
-console.log("Solarus package, launch contract, host seed/declaration and sandbox checks passed")
+console.log("Solarus folder: launch contract and sandbox checks passed")

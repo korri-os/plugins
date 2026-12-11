@@ -1,8 +1,8 @@
+# The `eden` program of the @korri:eden folder. nix/folder-check.nix admits
+# the folder and runs plugin.test.ts.
 {
   pkgs,
-  package,
   edenPackage,
-  contract,
 }:
 let
   upstream = edenPackage.upstream;
@@ -23,8 +23,6 @@ assert unpatched;
 pkgs.runCommand "korri-eden-package-check"
   {
     nativeBuildInputs = with pkgs; [
-      bun
-      typescript
       python3
       mypy
       ruff
@@ -36,15 +34,12 @@ pkgs.runCommand "korri-eden-package-check"
     ];
   }
   ''
-    mkdir -p work/plugins/eden work/contracts/generated
-    cp ${package}/plugin.ts work/plugins/eden/plugin.ts
-    cp ${../plugins/eden/plugin.test.ts} work/plugins/eden/plugin.test.ts
+    mkdir -p work/plugins/eden
     cp ${../plugins/eden/vulkan_device.py} work/plugins/eden/vulkan_device.py
     cp ${../plugins/eden/vulkan_device_test.py} work/plugins/eden/vulkan_device_test.py
     cp ${../plugins/eden/p1_controls.py} work/plugins/eden/p1_controls.py
     cp ${../plugins/eden/p1_controls_test.py} work/plugins/eden/p1_controls_test.py
     cp ${../plugins/eden/p1-controls.ini} work/plugins/eden/p1-controls.ini
-    cp -r ${contract}/. work/contracts/generated/
     mkdir -p "$out"
     cp ${buildFlags} "$out/build-flags.json"
     # The innermost Qt frontend is the real ELF, not either Nix wrapper.
@@ -70,9 +65,6 @@ pkgs.runCommand "korri-eden-package-check"
       > "$out/p1-sdl-source.sha256"
     sha256sum --check "$out/p1-sdl-source.sha256"
     cd work
-    tsc --noEmit --strict --skipLibCheck --target ES2022 --module ESNext \
-      --moduleResolution Bundler plugins/eden/plugin.ts
-    bun plugins/eden/plugin.test.ts
     python3 plugins/eden/vulkan_device_test.py ${pkgs.crudini}/bin/crudini
     python3 plugins/eden/p1_controls_test.py ${pkgs.crudini}/bin/crudini
     ruff check plugins/eden/vulkan_device.py plugins/eden/vulkan_device_test.py plugins/eden/p1_controls.py plugins/eden/p1_controls_test.py

@@ -1,14 +1,13 @@
+# The `cemu` program of the @korri:cemu folder: build evidence, licenses,
+# Turnip, graphic packs and a runtime start. nix/folder-check.nix admits the
+# folder and runs plugin.test.ts.
 {
   pkgs,
-  package,
   cemuPackage,
-  contract,
 }:
 pkgs.runCommand "korri-cemu-package-check"
   {
     nativeBuildInputs = with pkgs; [
-      bun
-      typescript
       python3
       shellcheck
       strace
@@ -17,14 +16,6 @@ pkgs.runCommand "korri-cemu-package-check"
     ];
   }
   ''
-    mkdir -p work/plugins/cemu work/contracts/generated
-    cp ${package}/plugin.ts work/plugins/cemu/plugin.ts
-    cp ${../plugins/cemu/plugin.test.ts} work/plugins/cemu/plugin.test.ts
-    cp -r ${contract}/. work/contracts/generated/
-    cd work
-    tsc --noEmit --strict --skipLibCheck --target ES2022 --module ESNext \
-      --moduleResolution Bundler plugins/cemu/plugin.ts
-    bun plugins/cemu/plugin.test.ts
     python3 ${../plugins/cemu}/bench/check_samples.py
     python3 ${../plugins/cemu/build-evidence-check.py} ${cemuPackage} ${cemuPackage.evidence}
     shellcheck ${cemuPackage}/bin/cemu

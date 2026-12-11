@@ -1,42 +1,25 @@
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { mkdtempSync, rmSync, statSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { PluginLaunchInput } from "../../contracts/generated/korrid"
 import { handlers, runners, systems } from "./plugin"
 
-const [packagePath, host, korrid, record] = process.argv.slice(2)
-const manifest = JSON.parse(
-  readFileSync(join(packagePath, "manifest.json"), "utf8"),
-)
-assert.deepEqual(manifest.publisher, { namespace: "@korri" })
-assert.deepEqual(manifest.sources, ["plugin.ts"])
-assert.deepEqual(Object.keys(manifest.packages), ["bitsybox"])
-assert.deepEqual(manifest.files, {
-  bitsybox: `${manifest.packages.bitsybox}/bin/bitsybox`,
-})
-assert.deepEqual(manifest.services, {})
-assert.deepEqual(manifest.ports, {})
+// The folder and its `bitsybox` program (Core ADR 0107); nix/folder-check.nix
+// admits the folder as a device does.
+const [folder, program, korrid, record] = process.argv.slice(2)
+const files = { "bitsybox/bitsybox": `${program}/bin/bitsybox` }
+assert.ok(statSync(files["bitsybox/bitsybox"]).isFile())
 assert.deepEqual(systems, {
   bitsy: { title: "Bitsy", content: { extensions: ["bitsy"] } },
 })
 assert.deepEqual(runners, {
   bitsybox: {
-    program: "bitsybox",
+    program: "bitsybox/bitsybox",
     systems: ["bitsy"],
   },
 })
-const admission = spawnSync(
-  host,
-  ["seed", packagePath, "https://cache.example.invalid"],
-  { encoding: "utf8", timeout: 30_000 },
-)
-assert.equal(admission.status, 0, admission.stderr)
-const receipt = JSON.parse(admission.stdout)
-assert.equal(receipt.id, "@korri:bitsybox")
-assert.equal(receipt.package, packagePath)
-assert.deepEqual(receipt.desired, { state: "Enabled" })
 
 const work = mkdtempSync(join(tmpdir(), "bitsy-launch-"))
 try {
@@ -48,7 +31,7 @@ try {
     accountRoot,
     saveRoot: join(accountRoot, "saves"),
     cacheRoot: join(work, "cache"),
-    files: manifest.files,
+    files,
     artifacts: {},
   }
   const expected = {
@@ -68,7 +51,7 @@ try {
       korrid,
       [
         "plugin-run",
-        join(packagePath, "plugin.ts"),
+        join(folder, "plugin.ts"),
         JSON.stringify(request),
         JSON.stringify({ modifiers: [] }),
         "fixture",

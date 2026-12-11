@@ -6,7 +6,6 @@ let
     fileset = pkgs.lib.fileset.unions [
       ../plugins/zquest-classic/package.nix
       ../plugins/zquest-classic/plugin.ts
-      ../plugins/zquest-classic/plugin.nix
       ../plugins/zquest-classic/launcher.py
       ../plugins/zquest-classic/launcher.nix
       ../plugins/zquest-classic/audio.nix

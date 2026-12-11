@@ -31,8 +31,12 @@ let
     name: declarationSource:
     pkgs.runCommand name { nativeBuildInputs = [ pkgs.jq ]; } ''
       mkdir source
-      cp ${declarationSource} source/plugin.ts
-      ${evaluator}/bin/korri-publish declaration @korri "$PWD/source" plugin.ts > declaration.json
+      # The folder's plugin.ts also exports `programs` (Core ADR 0107), which
+      # this evaluator predates; a plugin.ts that re-exports the rest keeps
+      # the artifacts exactly as written.
+      cp ${declarationSource} source/proton.ts
+      echo 'export { name, title, description, artifacts } from "./proton"' > source/plugin.ts
+      ${evaluator}/bin/korri-publish declaration @korri "$PWD/source" plugin.ts proton.ts > declaration.json
       jq -er --arg system ${system} '
         select(.name == "proton" and (.artifacts.cachyos | has("id") | not)) |
         .artifacts.cachyos.platforms[$system].version |
@@ -41,7 +45,7 @@ let
       ' declaration.json > "$out"
     '';
   consumers = toolName: {
-    proton = import ../plugin.nix {
+    proton = import ../program.nix {
       inherit pkgs;
       protonToolName = toolName;
     };
@@ -53,8 +57,8 @@ assert pkgs.lib.hasInfix ''version: "${current}"'' source;
 assert protonToolName == "proton-cachyos-${current}";
 assert changedToolName == "proton-cachyos-${changed}";
 pkgs.runCommand "proton-tool-name-check" { nativeBuildInputs = [ pkgs.python3 ]; } ''
-  python3 - ${declared "proton-cachyos-tool-name" ../plugin.ts} ${original.proton.files.cachyos-unpack} \
-    ${declared "proton-cachyos-tool-name-changed" changedSource} ${modified.proton.files.cachyos-unpack} \
+  python3 - ${declared "proton-cachyos-tool-name" ../plugin.ts} ${original.proton}/bin/cachyos-unpack \
+    ${declared "proton-cachyos-tool-name-changed" changedSource} ${modified.proton}/bin/cachyos-unpack \
     ${../../steam/session/vdf-settings.py} ${../../steam/session/steam-session.sh} ${../../steam/engine/host-run.sh} <<'PY'
   from pathlib import Path
   import os

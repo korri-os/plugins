@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { accessSync, constants, readFileSync } from "node:fs"
+import { accessSync, constants } from "node:fs"
 import { join } from "node:path"
 import process from "node:process"
 import type { PluginLaunchInput } from "../contracts/generated/korrid"
@@ -15,21 +15,12 @@ const { handlers, name, runners, systems } = plugin
 assert.ok(!("discovery" in plugin))
 assert.ok(!("sessionControls" in plugin))
 
-const [packagePath, hostCli, korridCli, recordArguments] = process.argv.slice(2)
-assert(packagePath && hostCli && korridCli && recordArguments)
-const manifest = JSON.parse(
-  readFileSync(join(packagePath, "manifest.json"), "utf8"),
-)
-assert.deepEqual(manifest.publisher, { namespace: "@korri" })
-assert.deepEqual(manifest.sources, ["plugin.ts"])
-assert.equal(manifest.entry, "plugin.ts")
-assert.deepEqual(Object.keys(manifest.packages), ["zquest-classic"])
-assert.deepEqual(manifest.files, {
-  zplayer: join(manifest.packages["zquest-classic"], "bin/zplayer"),
-})
-assert.deepEqual(manifest.services, {})
-assert.deepEqual(manifest.ports, {})
-accessSync(manifest.files.zplayer, constants.X_OK)
+// The plugin folder and its `zquest-classic` program (Core ADR 0107);
+// nix/folder-check.nix admits the folder as a device does.
+const [folder, program, korridCli, recordArguments] = process.argv.slice(2)
+assert(folder && program && korridCli && recordArguments)
+const files = { "zquest-classic/zplayer": join(program, "bin/zplayer") }
+accessSync(files["zquest-classic/zplayer"], constants.X_OK)
 assert.equal(name, "zquest-classic")
 assert.deepEqual(systems, {
   "zelda-classic": {
@@ -40,22 +31,11 @@ assert.deepEqual(systems, {
 })
 assert.deepEqual(runners, {
   zplayer: {
-    program: "zplayer",
+    program: "zquest-classic/zplayer",
     systems: ["zelda-classic"],
   },
 })
 assert.deepEqual(Object.keys(handlers), ["launch.prepare"])
-const admission = spawnSync(
-  hostCli,
-  ["seed", packagePath, "https://cache.example.invalid"],
-  { encoding: "utf8" },
-)
-assert.equal(admission.status, 0, admission.stderr)
-const receipt = JSON.parse(admission.stdout)
-assert.equal(receipt.id, "@korri:zquest-classic")
-assert.equal(receipt.package, packagePath)
-assert.deepEqual(receipt.desired, { state: "Enabled" })
-assert.equal(receipt.previous, null)
 
 for (const contentPath of [
   "/library/Quest.qst",
@@ -68,7 +48,7 @@ for (const contentPath of [
     accountRoot: "/accounts/Player One '; $(exit 21)",
     saveRoot: "/accounts/Player One '; $(exit 21)/saves/public-room",
     cacheRoot: "/cache",
-    files: manifest.files,
+    files,
     artifacts: {},
   }
   const args = ["--", contentPath, `${input.accountRoot}/zquest-classic`]
@@ -80,7 +60,7 @@ for (const contentPath of [
   const result = spawnSync(
     korridCli,
     [
-      "plugin-run", join(packagePath, "plugin.ts"), JSON.stringify(input),
+      "plugin-run", join(folder, "plugin.ts"), JSON.stringify(input),
       JSON.stringify(composition), "fixture",
     ],
     { encoding: "utf8" },
@@ -100,7 +80,7 @@ for (const contentPath of [
       korridCli,
       [
         "plugin-run",
-        join(packagePath, "plugin.ts"),
+        join(folder, "plugin.ts"),
         JSON.stringify({ ...input, ...unsupported }),
         JSON.stringify(composition), "fixture",
       ],
@@ -111,5 +91,5 @@ for (const contentPath of [
   }
 }
 console.log(
-  "ZQuest manifest, contract, admission and sandboxed launch checks passed",
+  "ZQuest folder: contract and sandboxed launch checks passed",
 )

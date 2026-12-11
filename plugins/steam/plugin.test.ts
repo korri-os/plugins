@@ -19,10 +19,10 @@ const launchInput = () => ({
   accountRoot: "/var/lib/korri/accounts/a",
   cacheRoot: "/var/lib/korri/cache",
   files: {
-    "steam-session": "/nix/store/steam/bin/steam-session",
-    "@korri:fex/config": "/nix/store/fex/share/fex-emu",
-    "@korri:fex/fex-unpack": "/nix/store/fex/bin/fex-unpack",
-    "@korri:proton/cachyos-unpack": "/nix/store/proton/bin/cachyos-unpack",
+    "steam/steam-session": "/nix/store/steam/bin/steam-session",
+    "@korri:fex/fex/config": "/nix/store/fex/share/fex-emu",
+    "@korri:fex/fex/fex-unpack": "/nix/store/fex/bin/fex-unpack",
+    "@korri:proton/proton/cachyos-unpack": "/nix/store/proton/bin/cachyos-unpack",
   },
   artifacts: {
     "@korri:fex/rootfs": "/var/lib/korri/cache/fex/rootfs/archlinux-2026-01-08-mesa-26.1.2",
@@ -56,8 +56,8 @@ describe("Steam launch declaration", () => {
     delete noProton.artifacts["@korri:proton/cachyos"]
     expect(() => handlers["launch.prepare"](noProton)).toThrow("Steam requires @korri:proton/cachyos")
     const noFile = launchInput()
-    delete noFile.files["@korri:fex/config"]
-    expect(() => handlers["launch.prepare"](noFile)).toThrow("Steam requires @korri:fex/config")
+    delete noFile.files["@korri:fex/fex/config"]
+    expect(() => handlers["launch.prepare"](noFile)).toThrow("Steam requires @korri:fex/fex/config")
   })
 
   test("passes no FEX paths on a device that skips the FEX rootfs (x86_64)", () => {
@@ -125,7 +125,7 @@ const engineInput = () => ({
 
 describe("Steam engine runner declaration (ADR 0083)", () => {
   test("is a second runner for both platforms with its own steps and the engine package", () => {
-    expect(runners.engine.program).toBe("steam-engine-session")
+    expect(runners.engine.program).toBe("steam/steam-engine-session")
     expect(runners.engine.systems).toEqual(["steam"])
     expect(runners.engine.platforms).toEqual(["aarch64-linux", "x86_64-linux"])
     expect(runners.engine.steps.map(step => step.key)).toEqual(["update", "sync", "game"])
@@ -140,7 +140,7 @@ describe("Steam engine runner declaration (ADR 0083)", () => {
     // require_tool_appid: arm64 4185400 (SLR 4.0 - Arm64), x86_64 4183110 (SLR 4.0).
     const runtime = artifacts["steam-runtime"]
     expect("id" in runtime).toBe(false)
-    expect(runtime.unpack).toBe("steam-runtime-unpack")
+    expect(runtime.unpack).toBe("steam/steam-runtime-unpack")
     expect(runtime.platforms).toEqual({
       "aarch64-linux": {
         version: "4.0.20261021.265997",
@@ -189,7 +189,7 @@ describe("Steam engine runner declaration (ADR 0083)", () => {
     // 1792618285 carries legacycompat/ (steamclient.dll, steamclient64.dll, Steam.dll).
     const legacycompat = artifacts.legacycompat
     expect("id" in legacycompat).toBe(false)
-    expect(legacycompat.unpack).toBe("steam-legacycompat-unpack")
+    expect(legacycompat.unpack).toBe("steam/steam-legacycompat-unpack")
     expect(Object.keys(legacycompat.platforms)).toEqual(["aarch64-linux", "x86_64-linux"])
     // Valve serves the same file under the x86_64 manifest's name.
     expect(legacycompat.platforms["x86_64-linux"]).toEqual({

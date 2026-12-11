@@ -29,36 +29,52 @@ let
     "korri-fake08-package"
     "korri-fake08-admission"
   ];
-  solarus = [ "korri-solarus-plugin" ];
-  zquest = [ "korri-zquest-classic-plugin" ];
+  solarus = [
+    "korri-solarus-folder"
+    "korri-solarus-plugin"
+  ];
+  zquest = [
+    "korri-zquest-classic-folder"
+    "korri-zquest-classic-plugin"
+  ];
   fex = [
+    "korri-fex-plugin"
     "korri-fex-package"
     "korri-fex-source"
   ];
   proton = [
+    "korri-proton-plugin"
     "korri-proton-package"
     "korri-proton-source"
     "korri-proton-tool-name"
   ];
   cemu = [
+    "korri-cemu-plugin"
     "korri-cemu-package"
     "korri-cemu-admission"
   ];
   eden = [
+    "korri-eden-plugin"
     "korri-eden-package"
     "korri-eden-admission"
     "korri-eden-bench"
   ];
   pyxel = [
+    "korri-pyxel-plugin"
     "korri-pyxel-native"
-    "korri-fantasy-runner-admission"
   ];
-  gamescope = [ "korri-gamescope-plugin" ];
+  gamescope = [
+    "korri-gamescope-plugin"
+    "korri-gamescope-program"
+  ];
   # The engine host's rustfmt, unit tests, clippy and its engine_map_missing
   # start with the public map. The same checks with the private map run on aka
   # (the private map is in no repository).
   steamHost = [ "korri-steam-engine-host" ];
-  bitsybox = [ "korri-bitsybox-plugin" ];
+  bitsybox = [
+    "korri-bitsybox-folder"
+    "korri-bitsybox-plugin"
+  ];
   # The plugin folder's own gates and Korri's checks of its binary.
   viewer = [
     "korri-viewer-plugin-native"
@@ -88,7 +104,8 @@ lib.genAttrs (builtins.attrNames libretroPackages) (_: retroarch)
   korri-sunshine-program = sunshine;
   sunshine-korri = sunshine;
   sunshine-retire-all-clients = [ "sunshine-offline-retirement" ];
-  korri-plugin-bitsybox = bitsybox;
+  # Core ADR 0107: plugin folders' programs.
+  korri-bitsybox-program = bitsybox;
   inherit
     bitsybox
     cemu
@@ -96,29 +113,27 @@ lib.genAttrs (builtins.attrNames libretroPackages) (_: retroarch)
     gamescope
     pyxel
     ;
-  korri-plugin-cemu = cemu;
+  korri-cemu-program = cemu;
   korri-cemu-bench = cemu;
-  korri-plugin-eden = eden;
+  korri-eden-program = eden;
   eden-bench = eden;
-  korri-plugin-gamescope = gamescope;
-  # Source only: manifest, host admission, tsc --strict and bun tests.
-  korri-plugin-unreal = [ "korri-unreal-plugin" ];
-  korri-plugin-sandbox = [ "korri-sandbox-plugin" ];
-  korri-plugin-pyxel = pyxel;
+  korri-gamescope-program = gamescope;
+  korri-pyxel-program = pyxel;
   korri-pyxel-native-probe = pyxel;
   korri-libretro-native-probe = fantasy;
-  korri-plugin-solarus = solarus;
+  korri-solarus-program = solarus;
   inherit solarus;
-  korri-plugin-zquest-classic = zquest;
+  korri-zquest-classic-program = zquest;
   zquest-classic = zquest;
   zquest-classic-source = zquest;
-  korri-plugin-fex = fex;
-  korri-plugin-proton = proton;
-  korri-plugin-steam =
+  korri-fex-program = fex;
+  korri-proton-program = proton;
+  korri-steam-program =
     fex
     ++ proton
     ++ steamHost
     ++ [
+      "korri-steam-plugin"
       "korri-steam-package"
       "korri-steam-source"
       "korri-steam-runtime-sdl"
@@ -126,16 +141,12 @@ lib.genAttrs (builtins.attrNames libretroPackages) (_: retroarch)
     ];
   # The Steam plugin's engine host on its own (ADR 0083), as the plugin ships it.
   korri-steam-host = steamHost;
-  korri-plugin-starter-pack =
-    fake08
-    ++ solarus
-    ++ zquest
-    ++ [
-      "korri-starter-pack-package"
-      "korri-starter-pack-admission"
-      "korri-starter-pack-solarus-runtime"
-      "korri-starter-pack-lantern-hollow"
-    ];
+  korri-starter-pack-program = [
+    "korri-starter-pack-plugin"
+    "korri-starter-pack-package"
+    "korri-starter-pack-solarus-runtime"
+    "korri-starter-pack-lantern-hollow"
+  ];
   starter-pack-cartridges = [
     "korri-starter-pack-package"
     "korri-starter-pack-solarus-runtime"
@@ -145,24 +156,7 @@ lib.genAttrs (builtins.attrNames libretroPackages) (_: retroarch)
   korri-cache = [ "korri-github-cache" ];
   korri-plugin-churn-check = [ ];
   korri-plugin-host = [ "korri-runtime-plugin-host" ];
-  # No reviewed gate exists yet for this declaration-only Android package
-  # (5871af7). It has no plugin.test.ts or fixtures for the acquisition
-  # check. Publishing it runs no package gate until one is added;
-  # korri-os/korri#407 tracks that. Listed so every other batch can run.
-  korri-plugin-android-app = [ ];
 }
-// lib.genAttrs (map (name: "korri-plugin-${name}") [
-  "pico8"
-  "itchio"
-  "tic80gallery"
-  "wasm4gallery"
-  "lowresnxgallery"
-  "puzzlescript"
-  "pyxelgallery"
-  "homebrewhub"
-  "retrobrews"
-  "steamgriddb"
-]) (package: [ "korri-${lib.removePrefix "korri-plugin-" package}-plugin" ])
 // lib.optionalAttrs (sunshinePackages ? sunshine-korri-v4l2m2m) {
   sunshine-korri-v4l2m2m = sunshine;
   sunshine-v4l2m2m-probe = sunshine;

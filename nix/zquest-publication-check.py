@@ -43,10 +43,8 @@ def digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def check(package: Path, engine: Path, assets: Path, source: Path) -> None:
-    manifest = json.loads((package / "manifest.json").read_text())
-    assert manifest["publisher"] == {"namespace": "@korri"}
-    launcher = Path(manifest["files"]["zplayer"])
+def check(program: Path, engine: Path, assets: Path, source: Path) -> None:
+    launcher = program / "bin/zplayer"
     variables = {
         node.targets[0].id: ast.literal_eval(node.value)
         for node in ast.parse(launcher.read_text()).body
@@ -120,10 +118,10 @@ def check(package: Path, engine: Path, assets: Path, source: Path) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("package", "engine", "assets", "source"):
+    for name in ("program", "engine", "assets", "source"):
         parser.add_argument(name, type=Path)
     arguments = parser.parse_args()
-    check(arguments.package, arguments.engine, arguments.assets, arguments.source)
+    check(arguments.program, arguments.engine, arguments.assets, arguments.source)
 
 
 if __name__ == "__main__":

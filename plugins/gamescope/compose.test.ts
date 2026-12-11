@@ -34,7 +34,7 @@ function request(changes: Partial<PluginComposeInput> = {}): PluginComposeInput 
     runnerId: "@korri:solarus/solarus",
     plan: { command: "/game/engine", args: ["/games/My quest.solarus", "--debug"] },
     config: {},
-    files: { gamescope: "/package/bin/gamescope" },
+    files: { "gamescope/gamescope": "/package/bin/gamescope" },
     display: { width: 1240, height: 1080 },
     ...changes,
     settings: { plugin: nestedFixture(changes.settings ?? {}) },
@@ -71,7 +71,7 @@ function refused(input: PluginComposeInput, code: string, reason: RegExp) {
 
 test("declares exactly one launch modifier and compose operation", () => {
   assert.equal(name, "gamescope")
-  assert.deepEqual(modifiers, { default: { displayChange: "display-change" } })
+  assert.deepEqual(modifiers, { default: { displayChange: "gamescope/display-change" } })
   assert.deepEqual(Object.keys(handlers), [
     "launch.compose",
     "settings.describe",
@@ -98,7 +98,7 @@ test("composes fixed flags, ordered typed flags, append words, separator and the
   })
   assert.deepEqual(compose(input), {
     ...input.plan,
-    command: input.files.gamescope,
+    command: input.files["gamescope/gamescope"],
     args: [
       ...fixed,
       "--output-width",
@@ -300,9 +300,10 @@ test("refuses missing output size and invalid display facts", () => {
 test("refuses absent or invalid gamescope files and unknown modifiers", () => {
   for (const files of [
     {},
-    { gamescope: "" },
-    { gamescope: "relative/gamescope" },
-    { gamescope: "/bin/game\0scope" },
+    { gamescope: "/package/bin/gamescope" },
+    { "gamescope/gamescope": "" },
+    { "gamescope/gamescope": "relative/gamescope" },
+    { "gamescope/gamescope": "/bin/game\0scope" },
   ]) {
     refused(request({ files }), "gamescope-file", /gamescope.*file/i)
   }

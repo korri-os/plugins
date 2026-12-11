@@ -1,6 +1,6 @@
 // Proton compatibility tools for runners that start Windows content. This
-// plugin declares no runner and no handler. Its native files are declared in
-// plugin.nix. A runner that lists `@korri:proton/cachyos` in its `artifacts`
+// plugin declares no runner and no handler. Its native files are the paths of
+// its one program, `proton` (Core ADR 0107). A runner that lists `@korri:proton/cachyos` in its `artifacts`
 // receives the ready tool directory in `input.artifacts`.
 export const name = "proton"
 export const title = "Proton"
@@ -13,6 +13,14 @@ export const description =
 // on 2026-10-19, x86_64 read from GitHub's release API on 2026-11-08.
 // Build metadata derives Steam's tool name from each platform's version and
 // writes it into compatibilitytool.vdf, where the Steam plugin reads it.
+// Core ADR 0107: the folder's one program; references are <program>/<path key>.
+export const programs = {
+  proton: {
+    nix: { flake: "../..#korri-proton-program" },
+    paths: { "cachyos-unpack": "bin/cachyos-unpack" },
+  },
+}
+
 export const artifacts = {
   cachyos: {
     platforms: {
@@ -37,6 +45,6 @@ export const artifacts = {
         ],
       },
     },
-    unpack: "cachyos-unpack",
+    unpack: "proton/cachyos-unpack",
   },
 }

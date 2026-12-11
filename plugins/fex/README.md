@@ -5,9 +5,10 @@ It declares no runner and no handler.
 
 ## Files
 
-A runner that names an artifact of this plugin, or lists this plugin's exact
-output in its `plugin.nix` `requires`,
-reads these files from its launch input under `@korri:fex/<key>`:
+`@korri:fex` is a plugin folder (Core ADR 0107). Its one program, `fex`
+(`program.nix`, flake output `korri-fex-program`), names these paths. A runner
+that names an artifact of this plugin reads them from its launch input under
+`@korri:fex/fex/<key>`:
 
 | Key | File |
 |---|---|

@@ -12,7 +12,7 @@ const input: PluginLaunchInput = {
   accountRoot: "/accounts/Player One", saveRoot: "/saves/game", cacheRoot: "/cache",
   files: {}, artifacts: {},
 }
-assert.equal(runners.eden.program, "eden")
+assert.equal(runners.eden.program, "eden/eden")
 const plan = handlers["launch.prepare"](input)
 assert.deepEqual(plan, {
   command: input.program,

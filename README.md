@@ -24,33 +24,21 @@ does not update device images or grant permission approval. See
 | `korri-tailscale-program` | The `tailscale` program of the plugin folder `@korri:tailscale` (Korri ADR 0117) | `plugins/tailscale/` |
 | `korri-plugin-retroarch` | `@korri:retroarch` | `plugins/retroarch/` |
 | `korri-plugin-<core>` | `@korri:<core>` | Generated from `plugins/libretro/cores.nix` |
-| `korri-plugin-solarus` | `@korri:solarus` | `plugins/solarus/` |
-| `korri-plugin-eden` | `@korri:eden` | `plugins/eden/` |
+| `korri-solarus-program` | The `solarus` program of the plugin folder `@korri:solarus` (Korri ADR 0107) | `plugins/solarus/` |
+| `korri-eden-program` | The `eden` program of the plugin folder `@korri:eden` (Korri ADR 0107) | `plugins/eden/` |
 | `eden` | Standalone Eden 0.2.1 launcher | `plugins/eden/` |
-| `korri-plugin-bitsybox` | `@korri:bitsybox` (restricted license; publication blocked) | `plugins/bitsybox/` |
+| `korri-bitsybox-program` | The `bitsybox` program of the plugin folder `@korri:bitsybox` (restricted license; publication blocked) (Korri ADR 0107) | `plugins/bitsybox/` |
 | `bitsybox` | Standalone native Bitsybox 0.2-8.12, single-file CLI | `plugins/bitsybox/` |
 | `solarus` | Standalone Solarus 2.1.4 engine | `plugins/solarus/` |
-| `korri-plugin-cemu` | `@korri:cemu` (Wii U) | `plugins/cemu/` |
+| `korri-cemu-program` | The `cemu` program of the plugin folder `@korri:cemu` (Wii U) (Korri ADR 0107) | `plugins/cemu/` |
 | `cemu` | Standalone Cemu main with offline Github989 graphic packs | `plugins/cemu/` |
-| `korri-plugin-gamescope` | `@korri:gamescope` | `plugins/gamescope/` |
+| `korri-gamescope-program` | The `gamescope` program of the plugin folder `@korri:gamescope` (Korri ADR 0107) | `plugins/gamescope/` |
 | `gamescope` | Standalone Gamescope 3.16.31 with nested Wayland touch | `plugins/gamescope/` |
-| `korri-plugin-unreal` | `@korri:unreal` (Unreal engine adapter, a launch modifier; source only) | `plugins/unreal/` |
-| `korri-plugin-sandbox` | `@korri:sandbox` (the bubblewrap switch, a launch modifier; source only) | `plugins/sandbox/` |
-| `korri-plugin-starter-pack` | `@korri:starter-pack` | `plugins/starter-pack/` |
-| `korri-plugin-pico8` | `@korri:pico8` (PICO-8 BBS search provider; declared host `www.lexaloffle.com`) | `plugins/pico8/` |
-| `korri-plugin-itchio` | `@korri:itchio` (supported-creator free raw Bitsy attachments) | `plugins/itchio/` |
-| `korri-plugin-tic80gallery` | `@korri:tic80gallery` (TIC-80 catalog provider) | `plugins/tic80gallery/` |
-| `korri-plugin-wasm4gallery` | `@korri:wasm4gallery` (WASM-4 gallery provider) | `plugins/wasm4gallery/` |
-| `korri-plugin-lowresnxgallery` | `@korri:lowresnxgallery` (LowRes NX programs provider) | `plugins/lowresnxgallery/` |
-| `korri-plugin-puzzlescript` | `@korri:puzzlescript` (raw-source gallery provider) | `plugins/puzzlescript/` |
-| `korri-plugin-pyxelgallery` | `@korri:pyxelgallery` (versioned official sample catalog provider) | `plugins/pyxelgallery/` |
-| `korri-plugin-pyxel` | `@korri:pyxel` (native `.pyxapp` runner candidate) | `plugins/pyxel/` |
-| `korri-plugin-homebrewhub` | `@korri:homebrewhub` (declared games with pinned artifacts) | `plugins/homebrewhub/` |
-| `korri-plugin-retrobrews` | `@korri:retrobrews` (declared games with pinned artifacts) | `plugins/retrobrews/` |
+| `korri-starter-pack-program` | The `starter-pack` program (the cartridge payload) of the plugin folder `@korri:starter-pack` (Korri ADR 0107) | `plugins/starter-pack/` |
+| `korri-pyxel-program` | The `pyxel` program of the plugin folder `@korri:pyxel` (native `.pyxapp` runner candidate) (Korri ADR 0107) | `plugins/pyxel/` |
 | `korri-steam-host` | The Steam plugin's `engine` runner's engine host, built from the `steam-engine-map` input (the public map is empty) | `plugins/steam/engine-host/` |
 | `korri-steam-host-aarch64` (x86_64 only) | The same host, cross-built for aarch64 | `plugins/steam/engine-host/` |
 | `korri-player` | The `@korri` player program (Korri ADR 0112), declared by the DEV plugin folder `plugins/player` (no plugin package yet) | `services/korri-player/` |
-| `korri-plugin-steamgriddb` | `@korri:steamgriddb` (artwork candidates; ships no API key: the person sets the `api-key` credential) | `plugins/steamgriddb/` |
 | `starter-pack-cartridges` | Standalone content payload | `plugins/starter-pack/` |
 | `korri-ssh-program` | The `ssh` program of the plugin folder `@korri:ssh` (Korri ADR 0117) | `plugins/ssh/` |
 | `korri-sunshine-program` | The `sunshine` program of the plugin folder `@korri:sunshine` (Korri ADR 0117) | `plugins/sunshine/` and `services/sunshine/` |
@@ -58,11 +46,21 @@ does not update device images or grant permission approval. See
 | `korri-viewer` | Standalone Korri viewer, GPL-3.0-only (GPL-3.0-or-later code with nightjar-core) | The Korri input's `clients/viewer/` |
 
 Plugin folders without a flake output (Korri ADR 0107), installed with
-`korri-plugin-dev --install @korri`: `plugins/native` (`@korri:native`),
+`korri-plugin-dev --install @korri`: the source-only acquisition, artwork and
+modifier plugins `android-app`, `homebrewhub`, `itchio`, `lowresnxgallery`,
+`pico8`, `puzzlescript`, `pyxelgallery`, `retrobrews`, `sandbox`,
+`steamgriddb`, `tic80gallery`, `unreal` and `wasm4gallery`; `plugins/native` (`@korri:native`),
 `plugins/player` (`@korri:player`) and `plugins/systems` (`@korri:systems`,
 the systems that single-game plugins declared, Korri issue #690; the
 next catalog publish should include it, see
 [its README](plugins/systems/README.md)).
+
+Every plugin here except RetroArch and the libretro cores is a plugin folder
+(Korri ADR 0107): `plugin.ts` names its programs (the `korri-<name>-program`
+outputs above) and refers to their files as `<program>/<path key>`.
+`nix/folder-check.nix` admits each folder with korrid's own evaluator and
+checks every program path. A plugin folder has no `requires` yet, so the
+Starter pack no longer names its FAKE-08, Solarus and ZQuest Classic builds.
 
 `plugins/ssh`, `plugins/sunshine`, `plugins/tailscale` and `plugins/viewer`
 are plugin folders that run services (Korri ADR 0117): each `plugin.ts`

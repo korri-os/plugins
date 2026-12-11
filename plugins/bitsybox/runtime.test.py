@@ -11,13 +11,14 @@ import tempfile
 import time
 from pathlib import Path
 
-package, system, korrid, fixture = sys.argv[1:5]
+plugin_folder, program, system, korrid, fixture = sys.argv[1:6]
 # Build-host regression mode. Live device acceptance supplies its own real pad.
-start_probe = sys.argv[5] if len(sys.argv) > 5 else None
-package = Path(package)
-manifest = json.loads((package / "manifest.json").read_text())
-engine = manifest["files"]["bitsybox"]
-native = Path(manifest["packages"]["bitsybox"])
+start_probe = sys.argv[6] if len(sys.argv) > 6 else None
+# The folder and its `bitsybox` program (Core ADR 0107).
+plugin_folder = Path(plugin_folder)
+files = {"bitsybox/bitsybox": f"{program}/bin/bitsybox"}
+engine = files["bitsybox/bitsybox"]
+native = Path(program)
 elf = Path(engine).read_bytes()[:20]
 assert elf[:6] == b"\x7fELF\x02\x01"
 assert (
@@ -43,7 +44,7 @@ assert (
 )
 assert sorted(p.name for p in (native / "bin").iterdir()) == ["bitsybox"]
 assert not list(native.rglob("*.bitsy"))
-assert not list(package.rglob("*.bitsy"))
+assert not list(plugin_folder.rglob("*.bitsy"))
 
 with tempfile.TemporaryDirectory(prefix="bitsy-runtime-") as temporary:
     work = Path(temporary)
@@ -69,14 +70,14 @@ with tempfile.TemporaryDirectory(prefix="bitsy-runtime-") as temporary:
             "accountRoot": str(account),
             "saveRoot": str(account / "saves"),
             "cacheRoot": str(work / "cache"),
-            "files": manifest["files"],
+            "files": files,
             "artifacts": {},
         }
 
     command = [
         korrid,
         "plugin-run",
-        str(package / "plugin.ts"),
+        str(plugin_folder / "plugin.ts"),
         json.dumps(request(selected)),
         json.dumps({"modifiers": []}),
         "fixture",

@@ -1,7 +1,7 @@
 // FEX runtime files for runners that emulate x86 code. This plugin declares
-// no runner and no handler. Its native files are declared in plugin.nix; a
-// runner that names its artifact reads them from its launch input under
-// `@korri:fex/<key>`. A runner that lists `@korri:fex/rootfs` in its
+// no runner and no handler. Its native files are the paths of its one
+// program, `fex` (Core ADR 0107); a runner that names its artifact reads them
+// from its launch input under `@korri:fex/fex/<key>`. A runner that lists `@korri:fex/rootfs` in its
 // `artifacts` receives the ready rootfs directory in `input.artifacts`.
 export const name = "fex"
 export const title = "FEX"
@@ -12,6 +12,13 @@ export const description =
 // Arch Mesa 1:26.1.2-1 overlay packages in extraction order. korrid downloads
 // and verifies every file, then runs `fex-unpack` with them in this order.
 // `bytes` is each server's Content-Length, read on 2026-10-19.
+export const programs = {
+  fex: {
+    nix: { flake: "../..#korri-fex-program" },
+    paths: { "fex-unpack": "bin/fex-unpack", config: "share/fex-emu" },
+  },
+}
+
 export const artifacts = {
   rootfs: {
     platforms: {
@@ -77,6 +84,6 @@ export const artifacts = {
         ],
       },
     },
-    unpack: "fex-unpack",
+    unpack: "fex/fex-unpack",
   },
 }

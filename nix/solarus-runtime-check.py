@@ -19,11 +19,12 @@ import zipfile
 COMPOSITION = {"modifiers": [], "withoutBubblewrap": True}
 
 
-package, system, korrid, headless, fixture = sys.argv[1:]
-package = Path(package)
-manifest = json.loads((package / "manifest.json").read_text())
-engine = Path(manifest["files"]["solarus"])
-native = Path(manifest["packages"]["solarus"])
+folder, program, system, korrid, headless, fixture = sys.argv[1:]
+# The plugin folder and its `solarus` program (Core ADR 0107).
+folder = Path(folder)
+files = {"solarus/solarus": f"{program}/bin/solarus-run"}
+engine = Path(files["solarus/solarus"])
+native = Path(program)
 with engine.open("rb") as executable:
     elf = executable.read(20)
 assert elf[:6] == b"\x7fELF\x02\x01"
@@ -80,20 +81,20 @@ with tempfile.TemporaryDirectory(prefix="solarus-runtime-") as temporary:
         request = {
             "runnerId": "@korri:solarus/solarus",
             # The test-only executable adds upstream's -no-video/-no-audio flags
-            # and execs the actual engine. Production uses manifest.files.solarus.
+            # and execs the actual engine. Production uses the program file solarus/solarus.
             "program": headless,
             "contentPath": str(content),
             "accountRoot": str(account),
             "saveRoot": str(account / "saves/korri_plugin_test"),
             "cacheRoot": str(work / "cache"),
-            "files": manifest["files"],
+            "files": files,
             "artifacts": {},
         }
         output = execute(
             [
                 korrid,
                 "plugin-run",
-                str(package / "plugin.ts"),
+                str(folder / "plugin.ts"),
                 json.dumps(request),
                 json.dumps(COMPOSITION),
                 "fixture",
@@ -145,14 +146,14 @@ with tempfile.TemporaryDirectory(prefix="solarus-runtime-") as temporary:
             "accountRoot": str(first),
             "saveRoot": str(first / "saves/korri_plugin_test"),
             "cacheRoot": str(work / "cache"),
-            "files": manifest["files"],
+            "files": files,
             "artifacts": {},
         }
         output = execute(
             [
                 korrid,
                 "plugin-run",
-                str(package / "plugin.ts"),
+                str(folder / "plugin.ts"),
                 json.dumps(request),
                 json.dumps(COMPOSITION),
                 "fixture",

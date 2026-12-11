@@ -224,7 +224,6 @@ def check_quest(payload, original, checksums):
 
 # Original ZQuest Classic quest built for this pack; see lantern-hollow/README.md.
 LANTERN_HOLLOW = "lantern-hollow.qst"
-ZQUEST_PLUGIN = None  # set by main(); keeps the existing check signatures
 # Loaded by intoruins.p8.png (CREDITS.md "offline pair"); it is not a game.
 INTO_RUINS_COMPANION = "intoruins_main.p8.png"
 DECLARED_SYSTEMS = {".p8.png": "pico8", ".solarus": "solarus", ".qst": "zelda-classic"}
@@ -466,104 +465,55 @@ def check_payload(payload, originals, quests):
     check_lantern_hollow(payload, checksums)
 
 
-def check_zquest_runtime(plugin):
-    manifest = json.loads((plugin / "manifest.json").read_text())
-    require(
-        manifest["publisher"] == {"namespace": "@korri"},
-        "wrong ZQuest Classic publisher claim",
-    )
-    require(
-        'export const name = "zquest-classic"' in (plugin / "plugin.ts").read_text(),
-        "wrong required plugin identity",
-    )
-    require(
-        not manifest.get("requires", []), "required runtime must remain a leaf plugin"
-    )
-    launcher = Path(manifest["packages"]["zquest-classic"]) / "bin/zplayer"
-    require(
-        manifest["files"].get("zplayer") == str(launcher) and launcher.is_file(),
-        "wrong required native artifact: zplayer",
-    )
+# The pack's one program holds the payload (Core ADR 0107); plugin.ts names
+# its paths as starter-pack/<key>.
+PACK_FILES = {
+    "cartridges": "cartridges",
+    "credits": "CREDITS.md",
+    "license": "CC-BY-NC-SA-4.0.txt",
+    "notices": "notices",
+    "checksums": "SHA256SUMS",
+    "instructions": "README.md",
+}
 
 
-def check_runtime(plugin, name, native_files):
-    manifest = json.loads((plugin / "manifest.json").read_text())
-    label = "FAKE-08" if name == "fake08" else "Solarus"
-    require(
-        manifest["publisher"] == {"namespace": "@korri"},
-        "wrong " + label + " publisher claim",
-    )
-    require(
-        f'export const name = "{name}"' in (plugin / "plugin.ts").read_text(),
-        "wrong required plugin identity",
-    )
-    require(
-        set(native_files) <= set(manifest["packages"]),
-        "required plugin lacks frontend, core or engine",
-    )
-    require(
-        not manifest.get("requires", []), "required runtime must remain a leaf plugin"
-    )
-    for key, relative in native_files.items():
-        program = Path(manifest["packages"][key]) / relative
-        require(
-            program.is_absolute() and manifest["files"].get(key) == str(program),
-            "wrong required native artifact: " + key,
-        )
-        require(program.is_file(), "missing required native artifact")
-        with program.open("rb") as stream:
-            require(stream.read(4) == b"\x7fELF", "required native artifact is not ELF")
-
-
-def check_plugin(plugin, payload, fake08_plugin, solarus_plugin):
-    manifest = json.loads((plugin / "manifest.json").read_text())
-    require(
-        manifest.get("requires")
-        == [str(fake08_plugin), str(solarus_plugin), str(ZQUEST_PLUGIN)],
-        "missing exact FAKE-08, Solarus and ZQuest Classic plugin dependencies",
-    )
-    check_zquest_runtime(ZQUEST_PLUGIN)
-    check_runtime(
-        fake08_plugin,
-        "fake08",
-        {
-            "retroarch": "bin/retroarch",
-            "fake08": "lib/retroarch/cores/fake08_libretro.so",
-        },
-    )
-    check_runtime(solarus_plugin, "solarus", {"solarus": "bin/solarus-run"})
-    require(manifest["publisher"] == {"namespace": "@korri"}, "wrong publisher")
-    require(
-        manifest["entry"] == "plugin.ts" and manifest["sources"] == ["plugin.ts"],
-        "unexpected source inventory",
-    )
-    require(
-        manifest["services"] == {} and manifest["ports"] == {},
-        "data pack must request no native services or ports",
-    )
-    require(
-        manifest["packages"] == {"cartridges": str(payload.parent.parent)},
-        "unexpected runtime package",
-    )
-    expected = {
-        "cartridges": payload / "cartridges",
-        "credits": payload / "CREDITS.md",
-        "license": payload / "CC-BY-NC-SA-4.0.txt",
-        "notices": payload / "notices",
-        "checksums": payload / "SHA256SUMS",
-        "instructions": payload / "README.md",
+def folder_files(program):
+    return {
+        f"starter-pack/{key}": str(program / "share/starter-pack" / relative)
+        for key, relative in PACK_FILES.items()
     }
+
+
+def check_folder(folder, program, payload, declared_programs):
+    """The folder names one program whose paths are the payload's files.
+
+    nix/folder-check.nix admits the folder as a device does. A plugin folder
+    has no `requires` (Core ADR 0107, not built), so the pack names no exact
+    FAKE-08, Solarus or ZQuest Classic build; their folders or packages run
+    its games when the device has them.
+    """
     require(
-        manifest["files"] == {name: str(path) for name, path in expected.items()},
-        "wrong packaged file references",
+        declared_programs
+        == {
+            "starter-pack": {
+                "nix": {"flake": "../..#korri-starter-pack-program"},
+                "paths": {
+                    key: "share/starter-pack/" + relative
+                    for key, relative in PACK_FILES.items()
+                },
+            }
+        },
+        "wrong pack program",
     )
+    require(program / "share/starter-pack" == payload, "program is not the payload")
     require(
-        all(path.exists() for path in expected.values()), "missing named payload file"
+        all(Path(path).exists() for path in folder_files(program).values()),
+        "missing named payload file",
     )
-    source = (plugin / "plugin.ts").read_text()
+    source = (folder / "plugin.ts").read_text()
     require(
         set(re.findall(r"export const (\w+) =", source))
-        == {"name", "title", "description", "games"},
+        == {"name", "title", "description", "programs", "games"},
         "unexpected plugin contribution",
     )
     require('export const name = "starter-pack"' in source, "wrong plugin identity")
@@ -749,59 +699,16 @@ def negative_quest_checks(payload, originals, quests):
         )
 
 
-def negative_dependency_checks(plugin, payload, fake08_plugin, solarus_plugin):
+def negative_identity_checks(folder, program, payload, declared_programs):
     with tempfile.TemporaryDirectory() as directory:
         damaged = Path(directory) / "plugin"
-        writable_copy(plugin, damaged)
-        manifest_path = damaged / "manifest.json"
-        manifest = json.loads(manifest_path.read_text())
-        fake08_native = json.loads((fake08_plugin / "manifest.json").read_text())[
-            "files"
-        ]["fake08"]
-        solarus_manifest = json.loads((solarus_plugin / "manifest.json").read_text())
-        zquest_files = json.loads((ZQUEST_PLUGIN / "manifest.json").read_text())["files"]
-        # Neither a raw core/engine package nor its executable is a Korri plugin.
-        for requires in [
-            [],
-            [fake08_native],
-            [str(solarus_plugin)],
-            [str(fake08_plugin)],
-            [fake08_native, str(solarus_plugin)],
-            [str(fake08_plugin), solarus_manifest["files"]["solarus"]],
-            [str(fake08_plugin), solarus_manifest["packages"]["solarus"]],
-            [str(solarus_plugin), str(fake08_plugin)],
-            [str(fake08_plugin), str(solarus_plugin)],
-            [str(fake08_plugin), str(ZQUEST_PLUGIN), str(solarus_plugin)],
-            [str(fake08_plugin), str(solarus_plugin), zquest_files["zplayer"]],
-        ]:
-            manifest["requires"] = requires
-            manifest_path.write_text(json.dumps(manifest))
-            expect_failure(
-                lambda: check_plugin(damaged, payload, fake08_plugin, solarus_plugin),
-                "missing exact FAKE-08, Solarus and ZQuest Classic plugin dependencies",
-            )
-
-
-def negative_identity_checks(plugin, payload, fake08_plugin, solarus_plugin):
-    with tempfile.TemporaryDirectory() as directory:
-        damaged = Path(directory) / "plugin"
-        writable_copy(plugin, damaged)
-        manifest_path = damaged / "manifest.json"
-        original_manifest = manifest_path.read_text()
-        for key, value, fragment in [
-            ("publisher", {"namespace": "@simonwjackson"}, "wrong publisher"),
-            ("ports", {"allowedTCPPorts": [2222]}, "no native services or ports"),
-            ("packages", {}, "unexpected runtime package"),
-            ("files", {}, "wrong packaged file references"),
-        ]:
-            manifest = json.loads(original_manifest)
-            manifest[key] = value
-            manifest_path.write_text(json.dumps(manifest))
-            expect_failure(
-                lambda: check_plugin(damaged, payload, fake08_plugin, solarus_plugin),
-                fragment,
-            )
-        manifest_path.write_text(original_manifest)
+        writable_copy(folder, damaged)
+        wrong = json.loads(json.dumps(declared_programs))
+        wrong["starter-pack"]["paths"]["cartridges"] = "share/starter-pack"
+        expect_failure(
+            lambda: check_folder(damaged, program, payload, wrong),
+            "wrong pack program",
+        )
         source_path = damaged / "plugin.ts"
         original_source = source_path.read_text()
         for before, after, fragment in [
@@ -818,12 +725,12 @@ def negative_identity_checks(plugin, payload, fake08_plugin, solarus_plugin):
         ]:
             source_path.write_text(original_source.replace(before, after))
             expect_failure(
-                lambda: check_plugin(damaged, payload, fake08_plugin, solarus_plugin),
+                lambda: check_folder(damaged, program, payload, declared_programs),
                 fragment,
             )
         source_path.write_text(original_source + "\nexport const controls = {}\n")
         expect_failure(
-            lambda: check_plugin(damaged, payload, fake08_plugin, solarus_plugin),
+            lambda: check_folder(damaged, program, payload, declared_programs),
             "unexpected plugin contribution",
         )
 
@@ -936,12 +843,12 @@ def negative_game_checks(games, payload, files):
             )
         )
         expect_failure(
-            lambda: check_games(broken, payload, {**files, "cartridges": str(root)}),
+            lambda: check_games(broken, payload, {**files, "starter-pack/cartridges": str(root)}),
             "package file escapes manifest directory",
         )
         broken = damaged(
             lambda g: g[first]["releases"]["original"]["file"].__setitem__(
-                "packageFile", "credits"
+                "packageFile", "starter-pack/credits"
             )
         )
         expect_failure(
@@ -960,26 +867,23 @@ def expect_failure(action, fragment):
 
 
 def main():
-    global ZQUEST_PLUGIN
-    if len(sys.argv) != 9:
+    if len(sys.argv) != 8:
         raise SystemExit(
             "usage: check-starter-pack.py PAYLOAD ORIGINAL_FETCHURL_PINS "
-            "QUEST_FETCHURL_PINS PLUGIN FAKE08_PLUGIN SOLARUS_PLUGIN ZQUEST_PLUGIN "
+            "QUEST_FETCHURL_PINS FOLDER PROGRAM DECLARED_PROGRAMS_JSON "
             "DECLARED_GAMES_JSON"
         )
-    payload, pins, quest_pins, plugin, fake08_plugin, solarus_plugin, ZQUEST_PLUGIN = map(
-        Path, sys.argv[1:8]
-    )
-    games = json.loads(Path(sys.argv[8]).read_text())
+    payload, pins, quest_pins, folder, program = map(Path, sys.argv[1:6])
+    declared_programs = json.loads(Path(sys.argv[6]).read_text())
+    games = json.loads(Path(sys.argv[7]).read_text())
     originals = json.loads(pins.read_text())
     quests = read_quest_originals(json.loads(quest_pins.read_text()))
     check_payload(payload, originals, quests)
-    check_plugin(plugin, payload, fake08_plugin, solarus_plugin)
+    check_folder(folder, program, payload, declared_programs)
     negative_checks(payload, originals, quests)
     negative_quest_checks(payload, originals, quests)
-    negative_dependency_checks(plugin, payload, fake08_plugin, solarus_plugin)
-    negative_identity_checks(plugin, payload, fake08_plugin, solarus_plugin)
-    files = json.loads((plugin / "manifest.json").read_text())["files"]
+    negative_identity_checks(folder, program, payload, declared_programs)
+    files = folder_files(program)
     check_games(games, payload, files)
     negative_game_checks(games, payload, files)
     print(
@@ -987,8 +891,7 @@ def main():
         "Lantern Hollow, 28 checksums, 24 PICO-8, two Solarus and one ZQuest credits, "
         "original GPL and source notices, unchanged Starter pack treaty, "
         "27 declared games matching CREDITS.md titles, SHA256SUMS hashes and safe package files, "
-        "exact FAKE-08/Solarus/ZQuest Classic plugin dependencies, "
-        "@korri runtime claims, native ELF files and rejection controls."
+        "the pack's one program and rejection controls."
     )
 
 

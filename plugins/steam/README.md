@@ -5,6 +5,14 @@ provider `ref` to the packaged `steam-session <appid>` program. It declares
 `STEAM_HOME=${accountRoot}/steam` and that directory. `plugin.ts` performs no
 effects.
 
+`@korri:steam` is a plugin folder (Core ADR 0107). Its one program, `steam`
+(`program.nix`, flake output `korri-steam-program`), holds `steam-session`,
+`korri-steam-host`, `steam-engine-session` and the two unpack programs;
+`plugin.ts` names them as `steam/<path key>`. korrid finds the engine host as
+the file `steam/korri-steam-host` of the runner's plugin; a korrid that looks
+for the package key `korri-steam-host` reports the engine runner unavailable
+for the folder.
+
 ## Launch steps
 
 This declaration requires a korrid with runner steps support (korri #387).
@@ -90,8 +98,8 @@ korri-plugin enable @korri:proton
 ## Runtime
 
 The runners list the artifacts `@korri:fex/rootfs` and
-`@korri:proton/cachyos`. `plugin.nix` requires no exact `@korri:fex` or
-`@korri:proton` output (Core ADR 0083): korrid resolves each artifact from
+`@korri:proton/cachyos`. The folder requires no `@korri:fex` or
+`@korri:proton` build (Core ADR 0083): korrid resolves each artifact from
 the enabled plugin that declares it and passes that plugin's files, so each of
 the three plugins moves to a new release by itself. A runner is off, and says
 which artifact it lacks, while no enabled plugin declares one of them. Both
@@ -105,7 +113,7 @@ it supplies the FEX rootfs. It passes them to the session program:
 
 | Variable | Launch input |
 |---|---|
-| `KORRI_FEX_CONFIG` | `files["@korri:fex/config"]` |
+| `KORRI_FEX_CONFIG` | `files["@korri:fex/fex/config"]` |
 | `KORRI_FEX_ROOTFS` | `artifacts["@korri:fex/rootfs"]` |
 | `KORRI_PROTON_CACHYOS` | `artifacts["@korri:proton/cachyos"]` |
 
