@@ -54,14 +54,16 @@ flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
         path = korri-listening + "/contracts/player";
       };
     };
-    # ADR 0099: the Rust viewer is the only client. Its current published
-    # picture paths are x86_64; unsupported ARM devices lose streaming.
+    # ADR 0099: the Rust viewer is the only client. Both systems build its
+    # program: the AYN Thor streams with the aarch64 one (stateful V4L2 on
+    # the SM8550 Iris decoder, korri#707). It builds on an aarch64 builder,
+    # never on a device.
     viewer = import "${korri}/clients/viewer" { inherit pkgs; };
     # Core ADR 0117: SSH, Sunshine, Tailscale and the viewer are plugin
     # folders. Each names one program, built here; `korri-plugin-dev
     # --install @korri plugins/<name>` resolves it for a device.
     viewerProgram = import ../plugins/viewer/program.nix { inherit pkgs viewer; };
-    hasViewer = pkgs.stdenv.hostPlatform.isx86_64;
+    hasViewer = pkgs.stdenv.hostPlatform.isx86_64 || pkgs.stdenv.hostPlatform.isAarch64;
     sshProgram = import ../plugins/ssh/program.nix { inherit pkgs; };
     sunshineProgram = import ../plugins/sunshine/program.nix {
       inherit pkgs;
