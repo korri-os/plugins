@@ -20,7 +20,7 @@ function input(overrides?: PluginLaunchInput["overrides"]): PluginLaunchInput {
     accountRoot: "/account",
     saveRoot: "/account/saves/wario-land-4",
     cacheRoot: "/cache",
-    files: { autoconfig: "/autoconfig" },
+    files: { "retroarch/autoconfig": "/autoconfig" },
     artifacts: {},
     overrides: overrides === undefined ? undefined : { ...overrides, settings: { plugin: overrides.settings ?? {} } },
   }
@@ -347,7 +347,7 @@ describe("RetroArch nested settings operations", () => {
   it("uses the same native string safety for generated directories and autoconfig", () => {
     for (const value of ['root "quoted"', "root\nnext", "root\0next"]) {
       expect(() => launch({ ...input(), accountRoot: value })).toThrow("system_directory")
-      expect(() => launch({ ...input(), files: { autoconfig: value } })).toThrow(
+      expect(() => launch({ ...input(), files: { "retroarch/autoconfig": value } })).toThrow(
         "joypad_autoconfig_dir",
       )
     }
@@ -492,7 +492,7 @@ describe.skipIf(!parser)("pinned config_file_new/config_get_string semantics", (
     }
     const request = input()
     request.accountRoot = "/account\\literal"
-    request.files.autoconfig = "/autoconfig\\literal"
+    request.files["retroarch/autoconfig"] = "/autoconfig\\literal"
     expect(
       parsed(launch(request).files[0].content, ["system_directory", "joypad_autoconfig_dir"]),
     ).toEqual(["/account\\literal/system", "/autoconfig\\literal"])
@@ -533,7 +533,7 @@ describe("melonDS compositor touch", () => {
     // its two comment lines, so RetroArch does not build the Qt desktop menu.
     const plans = []
     for (const runnerId of ["@korri:mgba/mgba", "@korri:snes9x/snes9x", "@korri:gambatte/gambatte"]) {
-      for (const files of [{ autoconfig: "/autoconfig" }, { autoconfig: "/autoconfig", "core-info": "/core-info" }]) {
+      for (const files of [{ "retroarch/autoconfig": "/autoconfig" }, { "retroarch/autoconfig": "/autoconfig", "retroarch/core-info": "/core-info" }]) {
         for (const overrides of [undefined, {
           settings: { drivers: { input: "sdl2", joypad: "sdl2", video: "vulkan" }, audio: { "volume-db": -3.5 } },
         }, { config: { append: 'input_driver = "linuxraw"\ncore_options_path = "/person/custom.opt"\nglobal_core_options = "true"' } }]) {

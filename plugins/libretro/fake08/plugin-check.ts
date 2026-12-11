@@ -6,8 +6,9 @@ import assert from "node:assert/strict"
 const [packagePath] = process.argv.slice(2)
 const manifest = JSON.parse(readFileSync(`${packagePath}/manifest.json`, "utf8"))
 const plugin = await import(resolve(packagePath, manifest.entry))
-assert.equal(manifest.publisher.namespace, "@korri")
-assert.equal(`${manifest.publisher.namespace}:${plugin.name}`, "@korri:fake08")
+// The launch fixture of the generated folder (Core ADR 0107): its program's
+// files under their retroarch/<key> names.
+assert.equal(plugin.name, "fake08")
 assert.deepEqual(plugin.systems, {
   pico8: {
     title: "PICO-8",
@@ -18,12 +19,12 @@ assert.deepEqual(plugin.systems, {
 assert.ok(!("discovery" in plugin))
 assert.ok(!("sessionControls" in plugin))
 assert.equal(plugin.runners.fake08.family, "@korri:retroarch")
-assert.equal(plugin.runners.fake08.program, "retroarch")
-assert.equal(plugin.runners.fake08.core, "fake08")
-for (const key of ["retroarch", "retroarch-settings", "autoconfig", "fake08"]) {
+assert.equal(plugin.runners.fake08.program, "retroarch/retroarch")
+assert.equal(plugin.runners.fake08.core, "retroarch/fake08")
+for (const key of ["retroarch/retroarch", "retroarch/retroarch-settings", "retroarch/autoconfig", "retroarch/fake08"]) {
   assert.ok(manifest.files[key].startsWith("/nix/store/"), key)
   assert.ok(
-    key === "autoconfig"
+    key === "retroarch/autoconfig"
       ? statSync(manifest.files[key]).isDirectory()
       : statSync(manifest.files[key]).size > 0,
   )
@@ -32,18 +33,18 @@ const launch = plugin.handlers["launch.prepare"]({
   accountRoot: "/tmp/account",
   cacheRoot: "/tmp/cache",
   runnerId: "@korri:fake08/fake08",
-  program: manifest.files.retroarch,
-  corePath: manifest.files.fake08,
+  program: manifest.files["retroarch/retroarch"],
+  corePath: manifest.files["retroarch/fake08"],
   contentPath: "/tmp/carts/intoruins.p8.png",
   files: manifest.files,
   artifacts: {},
 })
-assert.equal(launch.command, manifest.files.retroarch)
+assert.equal(launch.command, manifest.files["retroarch/retroarch"])
 assert.deepEqual(launch.args, [
   "--config",
   "/tmp/account/retroarch.cfg",
   "-L",
-  manifest.files.fake08,
+  manifest.files["retroarch/fake08"],
   "/tmp/carts/intoruins.p8.png",
 ])
 // Exercise the shipped helper with an original .p8.png path. RetroArch must
@@ -57,7 +58,7 @@ for (const protection of [
 ]) {
   assert.ok(launch.files[0].content.includes(protection), protection)
 }
-assert.ok(launch.files[0].content.includes(manifest.files.autoconfig))
+assert.ok(launch.files[0].content.includes(manifest.files["retroarch/autoconfig"]))
 assert.ok(
   plugin.handlers["settings.describe"]({ id: "@korri:fake08/fake08" }).schema.properties.drivers
     .properties.video,

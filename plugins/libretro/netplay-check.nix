@@ -2,12 +2,13 @@
 # probe, generator boundary tests and the helper's pinned launch contract.
 {
   pkgs,
-  plugins,
+  cores,
+  launchFixture,
   contract,
 }:
 let
-  snes = plugins.korri-plugin-snes9x2010;
-  other = plugins.korri-plugin-fake08;
+  snes = launchFixture "snes9x2010";
+  other = launchFixture "fake08";
 in
 pkgs.runCommand "korri-libretro-netplay-check"
   {
@@ -23,7 +24,7 @@ pkgs.runCommand "korri-libretro-netplay-check"
     cc -Wall -Wextra -Werror ${./system-info-check.c} \
       -Wl,--no-as-needed -lm -ldl -o system-info-check
     bun ${./netplay-check.ts} ${snes} ${other} "$PWD/system-info-check" \
-      ${snes.coreInfo}
+      ${cores.snes9x2010.coreInfo}
     cp ${./generate-netplay.py} generate-netplay.py
     cp ${./test_generate_netplay.py} test_generate_netplay.py
     python3 test_generate_netplay.py

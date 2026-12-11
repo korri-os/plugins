@@ -34,7 +34,7 @@ def run(package, core, content, external=False, korrid=None, architecture=None):
             "Supplied route differs from selected content"
         )
         external = True
-    native = supplied["corePath"] if supplied else manifest["files"][core]
+    native = supplied["corePath"] if supplied else manifest["files"][f"retroarch/{core}"]
     machine = struct.unpack_from("<H", Path(native).read_bytes(), 18)[0]
     assert machine in (62, 183), (
         f"Expected native Linux x86_64/aarch64 ELF, got {machine}"
@@ -83,7 +83,7 @@ def run(package, core, content, external=False, korrid=None, architecture=None):
             root = work / account
             request = {
                 "runnerId": f"@korri:{core}/{core}",
-                "program": manifest["files"]["retroarch"],
+                "program": manifest["files"]["retroarch/retroarch"],
                 "corePath": native,
                 "contentPath": str(selected),
                 "accountRoot": str(root),
@@ -221,7 +221,7 @@ if __name__ == "__main__":
         core = next(
             key
             for key in ("tic80", "wasm4", "lowresnx", "pzretro")
-            if key in manifest["files"]
+            if f"retroarch/{key}" in manifest["files"]
         )
         run(
             package,

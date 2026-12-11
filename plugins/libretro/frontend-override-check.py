@@ -1,16 +1,28 @@
-"""Compare three generated core manifests to hold the frontend-override claim.
+"""Compare three generated cores' programs to hold the frontend-override claim.
 
-Called by frontend-override-check.nix with the manifests of the default mGBA
-core, the same core with an explicit frontend, and an untouched second core.
+Called by frontend-override-check.nix with the program builds of the default
+mGBA core, the same core with an explicit frontend, and an untouched second
+core (Core ADR 0107: a core's folder names one program, `retroarch`).
 """
 
-import json
+import os
 import sys
 
 
-def load(path):
-    with open(path, encoding="utf-8") as handle:
-        return json.load(handle)
+def load(program, core):
+    # The program's paths are links into the frontend and core builds.
+    def real(relative):
+        return os.path.realpath(os.path.join(program, relative))
+
+    cores = os.path.join(program, "lib/retroarch/cores")
+    (library,) = os.listdir(cores)
+    return {
+        "files": {
+            "retroarch": real("bin/retroarch"),
+            "retroarch-settings": real("share/retroarch/settings.json"),
+            core: real(f"lib/retroarch/cores/{library}"),
+        }
+    }
 
 
 def require(condition, message):
@@ -20,9 +32,9 @@ def require(condition, message):
 
 def main():
     default_path, overridden_path, untouched_path = sys.argv[1:4]
-    default = load(default_path)
-    overridden = load(overridden_path)
-    untouched = load(untouched_path)
+    default = load(default_path, "mgba")
+    overridden = load(overridden_path, "mgba")
+    untouched = load(untouched_path, "gambatte")
 
     # The override reaches the program the runner actually starts.
     require(

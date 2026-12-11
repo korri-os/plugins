@@ -1,11 +1,12 @@
 # Four selected cores only; reusable on native x86_64 and ARM64 build hosts.
+# The generated folders' launch fixtures (Core ADR 0107, option B2).
 {
   pkgs,
-  packages,
+  fixtures,
   contract,
 }:
 let
-  selected = pkgs.lib.getAttrs [ "tic80" "wasm4" "lowresnx" "pzretro" ] packages;
+  selected = pkgs.lib.getAttrs [ "tic80" "wasm4" "lowresnx" "pzretro" ] fixtures;
   packageList = pkgs.writeText "native-runner-packages.json" (builtins.toJSON selected);
 in
 pkgs.runCommand "korri-native-fantasy-runners-check"

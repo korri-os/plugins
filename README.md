@@ -15,15 +15,14 @@ Core's own host composition, separately from plugin builds.
 
 The Core input is pinned to the reviewed plugin-direction contract. Publication
 does not update device images or grant permission approval. See
-[PUBLICATION.md](PUBLICATION.md) for immutable catalog pins and the moving catalog.
+[PUBLICATION.md](PUBLICATION.md) for the plugin source.
 
 ## Packages
 
 | Flake output (`packages.<system>`) | Plugin | Source |
 |---|---|---|
 | `korri-tailscale-program` | The `tailscale` program of the plugin folder `@korri:tailscale` (Korri ADR 0117) | `plugins/tailscale/` |
-| `korri-plugin-retroarch` | `@korri:retroarch` | `plugins/retroarch/` |
-| `korri-plugin-<core>` | `@korri:<core>` | Generated from `plugins/libretro/cores.nix` |
+| `korri-<core>-folder`, `korri-<core>-program` | The generated plugin folder `@korri:<core>` and its program (Core ADR 0107, option B2) | Generated from `plugins/libretro/cores.nix` |
 | `korri-solarus-program` | The `solarus` program of the plugin folder `@korri:solarus` (Korri ADR 0107) | `plugins/solarus/` |
 | `korri-eden-program` | The `eden` program of the plugin folder `@korri:eden` (Korri ADR 0107) | `plugins/eden/` |
 | `eden` | Standalone Eden 0.2.1 launcher | `plugins/eden/` |
@@ -55,8 +54,7 @@ the systems that single-game plugins declared, Korri issue #690; the
 next catalog publish should include it, see
 [its README](plugins/systems/README.md)).
 
-Every plugin here except RetroArch and the libretro cores is a plugin folder
-(Korri ADR 0107): `plugin.ts` names its programs (the `korri-<name>-program`
+Every plugin here is a plugin folder (Korri ADR 0107): `plugin.ts` names its programs (the `korri-<name>-program`
 outputs above) and refers to their files as `<program>/<path key>`.
 `nix/folder-check.nix` admits each folder with korrid's own evaluator and
 checks every program path. A plugin folder has no `requires` yet, so the
@@ -76,7 +74,7 @@ plugin lifecycle gates pass. Its presence in a release does not establish
 streaming acceptance.
 
 Supported systems are `x86_64-linux` and `aarch64-linux`. Publisher composition
-binds `korri.lib.<system>.mkPlugin { pkgs = publisherPkgs; }`. The catalogue emits one package per core entry. Each core package carries its selected RetroArch frontend and
+The catalogue emits one plugin folder per core entry. Each core's program carries its selected RetroArch frontend and
 core library in one closure. Nix deduplicates identical store paths.
 
 ## Native fantasy-console candidates
@@ -140,11 +138,11 @@ and signature checks.
 Run on a build host, never on a target device:
 
 ```sh
-nix build --no-link .#korri-plugin-starter-pack .#starter-pack-cartridges \
-  .#checks.x86_64-linux.korri-starter-pack-package \
-  .#checks.x86_64-linux.korri-starter-pack-admission
-nix build --no-link .#checks.aarch64-linux.korri-starter-pack-package \
-  .#checks.aarch64-linux.korri-starter-pack-admission
+nix build --no-link .#korri-starter-pack-program \
+  .#checks.x86_64-linux.korri-starter-pack-plugin \
+  .#checks.x86_64-linux.korri-starter-pack-package
+nix build --no-link .#checks.aarch64-linux.korri-starter-pack-plugin \
+  .#checks.aarch64-linux.korri-starter-pack-package
 ```
 
 ## Solarus
@@ -328,19 +326,17 @@ provided by this package. No owner or host private key is published.
 
 ## Publication and checks
 
-[PUBLICATION.md](PUBLICATION.md) covers signed exports, verified upstream
-omission, append-only metadata, immutable batch path listings and retries.
-This repository owns RetroArch, generated libretro core packages, SSH, and
-Sunshine native recipes and producer gates. The combined x86_64 cold-host lifecycle gate
+[PUBLICATION.md](PUBLICATION.md) covers the plugin source this repository
+publishes (Core ADR 0107, plugin sources): `korri-publish repository` writes
+it as static files. The catalog batches, their workflows and the Pages cache
+index are gone. This repository owns RetroArch, the generated libretro core
+folders, SSH, and Sunshine native recipes and producer gates. The combined x86_64 cold-host lifecycle gate
 passed on 2026-09-17 with the external mGBA package. Physical-hardware
 acceptance remains pending.
 
 Run focused checks on a build machine:
 
 ```sh
-python3 nix/github-cache-test.py # requires Nix, Python, OpenSSL and Bash
-nix build --no-link .#checks.x86_64-linux.korri-github-cache
-nix build --no-link .#checks.x86_64-linux.korri-plugin-builder
 nix run .#korri-retroarch-check
 nix build --no-link .#checks.x86_64-linux.korri-tailscale-package
 nix build --no-link .#checks.x86_64-linux.korri-retroarch-package

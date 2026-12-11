@@ -3,11 +3,11 @@
 # The claim the design makes is narrow and worth holding: another pinned
 # derivation can replace the frontend for one core without replacing any other
 # plugin, and the settings evidence follows the selected binary rather than the
-# default one. This check builds three core plugins and reads their manifests,
+# default one. This check builds three cores' programs and reads their files,
 # so the claim is about what a device installs, not about what evaluates.
-{ pkgs, mkPlugin }:
+{ pkgs }:
 let
-  corePlugin = import ./core-plugin.nix { inherit pkgs mkPlugin; };
+  corePlugin = import ./core-plugin.nix { inherit pkgs; };
   cores = import ./cores.nix { inherit pkgs; };
 
   # Stands in for a pinned fork: a real RetroArch derivation that is not the
@@ -27,8 +27,8 @@ pkgs.runCommand "korri-frontend-override-check"
   }
   ''
     python3 ${./frontend-override-check.py} \
-      ${default}/manifest.json \
-      ${overridden}/manifest.json \
-      ${untouched}/manifest.json
+      ${default.program} \
+      ${overridden.program} \
+      ${untouched.program}
     touch "$out"
   ''

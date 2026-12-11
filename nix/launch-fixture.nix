@@ -12,10 +12,9 @@
   sources ? [ "plugin.ts" ],
   # `<program>/<path key>` -> absolute path.
   files,
+  # The folder; a generated one (a libretro core's) is a derivation.
+  directory ? ../plugins + "/${name}",
 }:
-let
-  directory = ../plugins + "/${name}";
-in
 pkgs.runCommand "korri-${name}-launch-fixture"
   {
     manifest = builtins.toJSON {

@@ -1,6 +1,8 @@
+# The FAKE-08 core's generated folder (Core ADR 0107, option B2), through
+# its launch fixture: the folder's sources and its program's files.
 {
   pkgs,
-  package,
+  fixture,
   core,
   contract,
 }:
@@ -20,12 +22,12 @@ pkgs.runCommand "korri-fake08-package-check"
     python3 ${./core-check.py} ${core}/lib/retroarch/cores/fake08_libretro.so
     # Typecheck the actual generated plugin, shared helper and pinned settings.
     mkdir -p work/plugins/libretro work/contracts/generated
-    cp ${package}/*.ts work/plugins/libretro/
-    cmp ${package.source}/retroarch.ts ${package}/retroarch.ts
+    cp ${fixture}/*.ts work/plugins/libretro/
+    cmp ${./../retroarch.ts} ${fixture}/retroarch.ts
     cp -r ${contract}/. work/contracts/generated/
     tsc --strict --noEmit --skipLibCheck --target ES2022 --module ESNext \
       --moduleResolution Bundler work/plugins/libretro/*.ts
-    bun ${./plugin-check.ts} ${package}
+    bun ${./plugin-check.ts} ${fixture}
     cmp ${core.src}/LICENSE.MD ${core}/share/doc/libretro-fake08/LICENSE.MD
     test -s ${core}/share/doc/libretro-fake08/original-notices/libs/z8lua/eris.c
     test -s ${core}/share/doc/libretro-fake08/original-notices/libs/simpleini/ConvertUTF.h

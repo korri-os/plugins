@@ -1,19 +1,28 @@
 # The libretro core catalogue
 
-One catalogue produces one plugin package per core. Installing mGBA does not
-install every core, and removing it does not disturb the others.
+One catalogue produces one plugin folder per core (Core ADR 0107, plugin
+sources option B2), with the id the catalog package had (`@korri:mgba`).
+Installing mGBA does not install every core, and removing it does not disturb
+the others. A core's folder is generated, never committed:
+`korri-<core>-folder` is its `plugin.ts` (with the netplay facts read from
+the built core) and the shared helper; `korri-<core>-program` is its one
+program, `retroarch`, which holds the frontend, the core library, the pinned
+core info, the settings evidence and the controller autoconfig. The runner
+names them as `retroarch/retroarch` and `retroarch/<core>`. The publish step
+and the product image take the folder from that output. A core that nixpkgs
+does not build for a system has neither output there.
 
 | File | What it holds |
 |---|---|
 | `cores.nix` | The catalogue. One entry per core |
 | `systems.nix` | One content definition per system, shared across cores |
 | `groups.nix` | Related-system groups |
-| `core-plugin.nix` | Turns one entry into one plugin package |
+| `core-plugin.nix` | Turns one entry into one plugin folder and its program |
 | `retroarch.ts` | The shared launch helper every generated core uses |
 | `example-check.nix` | Proves the committed mGBA example still matches the generator |
 | `frontend-override-check.nix` | Proves one core can name its own frontend build |
 | `nix/libretro-typecheck.nix` | Typechecks supported generated plugins and the helper; runs `content-check.ts` |
-| `default.nix` | Maps the catalogue to `korri-plugin-<name>` packages |
+| `default.nix` | Maps the catalogue to `korri-<name>-folder` and `korri-<name>-program`, and each core's launch fixture |
 
 ## Public ids
 
@@ -50,7 +59,7 @@ gambatte = {
 };
 ```
 
-That is the whole change. The package `korri-plugin-gambatte` appears, with the
+That is the whole change. The folder `korri-gambatte-folder` appears, with the
 plugin id `@korri:gambatte`, the runner `@korri:gambatte/gambatte`, its own
 `controls`, each system's `content` rules, and the `gameboy` group. A core
 contributes a group when it runs at least two members. Groups keep their full

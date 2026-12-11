@@ -18,18 +18,25 @@
   # Test files, relative to the folder: `bun test` when the file imports
   # bun:test, else `bun <file>`.
   tests ? null,
+  # The folder; a generated one (a libretro core's) is a derivation.
+  directory ? ../plugins + "/${name}",
 }:
 let
-  directory = ../plugins + "/${name}";
-  folder = builtins.path {
-    path = directory;
-    name = "korri-${name}-folder";
-  };
+  folder =
+    if builtins.isPath directory then
+      builtins.path {
+        path = directory;
+        name = "korri-${name}-folder";
+      }
+    else
+      directory;
   testFiles =
     if tests != null then
       tests
     else
-      pkgs.lib.optional (builtins.pathExists (directory + "/plugin.test.ts")) "plugin.test.ts";
+      pkgs.lib.optional (
+        builtins.isPath directory && builtins.pathExists (directory + "/plugin.test.ts")
+      ) "plugin.test.ts";
 in
 pkgs.runCommand "korri-${name}-folder-check"
   {

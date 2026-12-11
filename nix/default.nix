@@ -41,7 +41,6 @@ flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
       surface = korri + "/contracts/generated/surface.ts";
       settings = korri.lib.${system}.pluginSettingsContract;
     };
-    mkPlugin = korri.lib.${system}.mkPlugin { inherit pkgs; };
     # Temporary split (see flake.nix): every Cemu output builds from the held
     # nixpkgs revision.
     heldPkgs = packageSet nixpkgs-held;
@@ -71,19 +70,12 @@ flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
     tailscaleProgram = import ../plugins/tailscale/program.nix { inherit pkgs; };
     # korrid admits a plugin folder as it does on a device.
     devDeclaration = korri.packages.${system}.korrid.devDeclaration;
-    retroarchDefinition = import ../plugins/retroarch/plugin.nix { inherit pkgs; };
-    retroarchSource = pkgs.runCommand "korri-retroarch-source" { } ''
-      mkdir -p "$out"
-      cp ${../plugins/retroarch/plugin.ts} "$out/plugin.ts"
-    '';
-    retroarchPackage = mkPlugin {
-      publisher.namespace = "@korri";
-      source = retroarchSource;
-      plugin = _: retroarchDefinition;
-    };
-    libretro = import ../plugins/libretro { inherit pkgs mkPlugin; };
-    fantasyCorePackages = pkgs.lib.genAttrs [ "tic80" "wasm4" "lowresnx" "pzretro" ] (
-      name: libretro.packages."korri-plugin-${name}"
+    # The RetroArch frontend every libretro core's program carries.
+    retroarchDefinition = import ../plugins/retroarch/frontend.nix { inherit pkgs; };
+    # Core ADR 0107, option B2: one generated folder and one program per core.
+    libretro = import ../plugins/libretro { inherit pkgs; };
+    fantasyCoreFixtures = pkgs.lib.genAttrs [ "tic80" "wasm4" "lowresnx" "pzretro" ] (
+      name: libretro.launchFixture name
     );
     pyxelPackage = import ../plugins/pyxel/package.nix { inherit pkgs; };
     libretroNativeProbe = import ../plugins/libretro/native-check/probe.nix { inherit pkgs; };
@@ -151,52 +143,11 @@ flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
         exec ${pkgs.bash}/bin/bash ${../plugins/retroarch/check.sh}
       '';
     };
-    # Local path overrides can include Git/worktree metadata. The mutation gate
-    # compares pristine NAR content, so give it the same clean source as CI.
-    churnCore = builtins.path {
-      path = korri;
-      name = "korri-churn-source";
-      filter =
-        path: _:
-        !(builtins.elem (builtins.baseNameOf path) [
-          ".git"
-          ".worktree"
-          ".worktrees"
-          "__pycache__"
-        ]);
-    };
-    churnCheck = pkgs.writeShellApplication {
-      name = "korri-plugin-churn-check";
-      runtimeInputs = [
-        pkgs.python3
-        pkgs.nix
-      ];
-      text = ''
-        exec python3 ${./plugin-churn-check.py} --publisher ${../.} --korri ${churnCore} "$@"
-      '';
-    };
     cemuBench = import ../plugins/cemu/bench { pkgs = heldPkgs; };
-    # korri-cache runs the caller's nix when there is one, and this nix only
-    # when there is none. A publication job puts the Steam engine map's nix
-    # shim first on PATH (.github/workflows/steam-engine-map.py); a nix ahead
-    # of it made `korri-cache build` evaluate the public map (Core ADR 0083).
-    cacheTool = pkgs.writeShellApplication {
-      name = "korri-cache";
-      runtimeInputs = [
-        pkgs.python3
-        pkgs.gh
-        pkgs.git
-      ];
-      text = ''
-        export PATH="$PATH:${pkgs.lib.makeBinPath [ pkgs.nix ]}"
-        exec python3 ${./github-cache.py} "$@"
-      '';
-    };
   in
   {
     packages = {
       korri-tailscale-program = tailscaleProgram;
-      korri-plugin-retroarch = retroarchPackage;
       korri-ssh-program = sshProgram;
       korri-sunshine-program = sunshineProgram;
       korri-bitsybox-program = bitsyboxPackage;
@@ -227,8 +178,6 @@ flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
       korri-starter-pack-program = starterPackCartridges;
       starter-pack-cartridges = starterPackCartridges;
       korri-cemu-bench = cemuBench;
-      korri-cache = cacheTool;
-      korri-plugin-churn-check = churnCheck;
       korri-player = korriPlayer;
     }
     // pkgs.lib.optionalAttrs hasViewer {
@@ -274,14 +223,6 @@ flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
         type = "app";
         program = "${edenBench}/bin/korri-eden-bench";
       };
-      korri-cache = {
-        type = "app";
-        program = "${cacheTool}/bin/korri-cache";
-      };
-      korri-plugin-churn-check = {
-        type = "app";
-        program = "${churnCheck}/bin/korri-plugin-churn-check";
-      };
       korri-retroarch-check = {
         type = "app";
         program = "${retroarchCheck}/bin/korri-retroarch-check";
@@ -290,20 +231,6 @@ flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
     # Read restrictions from the actual core packages without forcing an
     # unsupported plugin's manifest or output path. Other outputs are never
     # skipped by this core-specific platform filter.
-    publicationPlatforms = pkgs.lib.mapAttrs' (
-      name: spec:
-      pkgs.lib.nameValuePair "korri-plugin-${name}" (
-        pkgs.lib.meta.availableOn pkgs.stdenv.hostPlatform spec.core
-      )
-    ) libretro.catalogue;
-    publicationChecks = import ./publication-checks.nix {
-      inherit (pkgs) lib;
-      inherit hasViewer;
-      hasSteamHostCross = pkgs.stdenv.hostPlatform.isx86_64;
-      libretroPackages = libretro.packages;
-      sunshineChecks = sunshine.checks;
-      sunshinePackages = sunshine.packages;
-    };
     checks =
       sunshine.checks
       // integration.checks
@@ -329,10 +256,9 @@ flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
           program = edenPackage;
           korridPackage = korri.packages.${system}.korrid;
         };
-        korri-plugin-builder = korri.lib.${system}.pluginBuilderCheck { inherit pkgs; };
         korri-native-fantasy-runners = import ../plugins/libretro/native-check/check.nix {
           inherit pkgs;
-          packages = fantasyCorePackages;
+          fixtures = fantasyCoreFixtures;
           contract = pluginContract;
         };
         korri-pyxel-plugin = folderCheck "pyxel" {
@@ -344,11 +270,6 @@ flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
           program = pyxelPackage;
           contract = pluginContract;
         };
-        korri-fantasy-runner-admission = import ./fantasy-runner-admission.nix {
-          inherit pkgs;
-          hostPackage = korri.packages.${system}.korri-plugin-host;
-          packages = fantasyCorePackages;
-        };
         korri-ssh-upstream = (import ../plugins/ssh/upstream.nix { inherit pkgs; }).report;
         korri-ssh-folder = import ../plugins/ssh/check.nix {
           inherit pkgs devDeclaration;
@@ -358,7 +279,6 @@ flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
           inherit pkgs devDeclaration;
           program = sunshineProgram;
         };
-        korri-github-cache = import ./github-cache-check.nix { inherit pkgs; };
         # Core ADR 0121: the LLM provider folder (Chat Completions), admitted by
         # korrid and run offline.
         korri-llm-plugin = import ../plugins/llm/check.nix {
@@ -380,9 +300,9 @@ flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
           inherit pkgs devDeclaration;
           tailscale = tailscaleProgram;
         };
+        korri-retroarch-plugin = folderCheck "retroarch" { };
         korri-retroarch-package = import ./retroarch-check.nix {
           inherit pkgs;
-          package = retroarchPackage;
           definition = retroarchDefinition;
         };
         korri-retroarch-settings = retroarchDefinition.packages.retroarch-settings;
@@ -403,23 +323,27 @@ flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
 
         korri-fake08-package = import ../plugins/libretro/fake08/check.nix {
           inherit pkgs;
-          package = libretro.packages.korri-plugin-fake08;
+          fixture = libretro.launchFixture "fake08";
           core = libretro.catalogue.fake08.core;
           contract = pluginContract;
         };
         korri-melonds-admission = import ../plugins/libretro/melonds-admission.nix {
           coreSource = korri;
-          package = libretro.packages.korri-plugin-melonds;
+          fixture = libretro.launchFixture "melonds";
           korridPackage = korri.packages.${system}.korrid;
         };
-        korri-fake08-admission =
-          pkgs.runCommand "korri-fake08-admission" { nativeBuildInputs = [ pkgs.jq ]; }
-            ''
-              ${korri.packages.${system}.korri-plugin-host}/bin/korri-plugin seed \
-                ${libretro.packages.korri-plugin-fake08} https://cache.example.invalid > receipt.json
-              jq -e '.id == "@korri:fake08" and .desired.state == "Enabled" and .previous == null' receipt.json
-              touch "$out"
-            '';
+        # Core ADR 0107, option B2: korrid admits every generated core
+        # folder this system builds, and each program holds its paths.
+        korri-libretro-folders = pkgs.linkFarm "korri-libretro-folders" (
+          pkgs.lib.mapAttrsToList (name: core: {
+            inherit name;
+            path = folderCheck name {
+              directory = core.folder;
+              programs."korri-${name}-program" = core.program;
+              tests = [ ];
+            };
+          }) libretro.cores
+        );
         korri-fex-plugin = folderCheck "fex" {
           programs.korri-fex-program = fexProgram;
         };
@@ -542,19 +466,18 @@ flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
         };
         korri-libretro-netplay = import ../plugins/libretro/netplay-check.nix {
           inherit pkgs;
-          plugins = libretro.packages;
+          inherit (libretro) cores launchFixture;
           contract = pluginContract;
         };
         korri-libretro-example = import ../plugins/libretro/example-check.nix {
-          inherit pkgs mkPlugin;
+          inherit pkgs;
         };
         korri-libretro-frontend-override = import ../plugins/libretro/frontend-override-check.nix {
-          inherit pkgs mkPlugin;
+          inherit pkgs;
         };
         korri-libretro-typecheck = import ./libretro-typecheck.nix {
           inherit pkgs;
-          inherit (libretro) catalogue;
-          plugins = libretro.packages;
+          inherit (libretro) catalogue cores;
           helper = ../plugins/libretro/retroarch.ts;
           settings = retroarchDefinition.packages.retroarch-settings;
           contract = pluginContract;

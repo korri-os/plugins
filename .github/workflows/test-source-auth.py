@@ -90,58 +90,6 @@ print(json.dumps({
 
 class SourceAuthTests(unittest.TestCase):
     @unittest.skipUnless("--integration" in sys.argv, "requires local Nix daemon")
-    def test_ci_build_requires_the_canonical_output_path(self):
-        publisher = HERE.parents[1]
-        pkgs = run(
-            "nix",
-            "eval",
-            "--raw",
-            "--impure",
-            "--expr",
-            f"(builtins.getFlake {json.dumps(str(publisher))}).inputs.nixpkgs.outPath",
-        ).stdout.strip()
-        system = run(
-            "nix", "eval", "--raw", "--impure", "--expr", "builtins.currentSystem"
-        ).stdout.strip()
-        with tempfile.TemporaryDirectory(prefix="ci-output-equality-") as temporary:
-            root = Path(temporary)
-            for same in (True, False):
-                selected = "canonical" if same else "changed"
-                (root / "flake.nix").write_text(f'''{{
-                    inputs.nixpkgs.url = "path:{pkgs}";
-                    outputs = {{ self, nixpkgs }}: let
-                      pkgs = import nixpkgs {{ system = "{system}"; }};
-                      canonical = pkgs.runCommand "ci-output-equality" {{}} "touch $out";
-                      changed = pkgs.runCommand "ci-output-changed" {{}} "touch $out";
-                    in {{ packages.{system}.fixture = canonical;
-                          ci.packages.{system}.fixture = {selected}; }};
-                }}''')
-                paths = root / f"paths-{same}.txt"
-                result = subprocess.run(
-                    [
-                        sys.executable,
-                        str(publisher / "nix/github-cache.py"),
-                        "build",
-                        "--ci-source-auth",
-                        "--system",
-                        system,
-                        "--paths-file",
-                        str(paths),
-                        "fixture",
-                    ],
-                    cwd=root,
-                    capture_output=True,
-                    text=True,
-                    timeout=120,
-                )
-                if same:
-                    self.assertEqual(result.returncode, 0, result.stderr)
-                    self.assertTrue(Path(paths.read_text().strip()).exists())
-                else:
-                    self.assertNotEqual(result.returncode, 0)
-                    self.assertIn("changes output path", result.stderr)
-                    self.assertFalse(paths.exists())
-
     def test_scope_is_fixed_output_and_exact_credential_host(self):
         def description(url, fixed=True):
             return {

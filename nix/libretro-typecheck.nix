@@ -3,7 +3,7 @@
   helper,
   settings,
   contract,
-  plugins,
+  cores,
   catalogue,
 }:
 let
@@ -14,7 +14,7 @@ let
   ) catalogue;
   generatedPlugins = pkgs.lib.concatStringsSep "\n" (
     pkgs.lib.mapAttrsToList (
-      name: _: "cp ${plugins."korri-plugin-${name}".generatedPlugin} work/plugins/libretro/${name}.ts"
+      name: _: "cp ${cores.${name}.generatedPlugin} work/plugins/libretro/${name}.ts"
     ) checkedCatalogue
   );
   expectedSystems = pkgs.writeText "libretro-systems.json" (

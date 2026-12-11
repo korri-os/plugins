@@ -1,10 +1,15 @@
-# Turns one catalogue entry into one ordinary plugin package.
+# Turns one catalogue entry into one plugin folder and its one program (Core
+# ADR 0107, plugin sources option B2).
 #
 # The generator writes a plugin.ts and puts the shared RetroArch launch helper
-# beside it, then hands that directory to the normal plugin builder. A
-# generated plugin passes through the same admission as a hand-written one: it
-# has no private interface and receives no extra authority.
-{ pkgs, mkPlugin }:
+# beside it: that directory is the folder, `korri-<name>-folder`. Its program
+# `retroarch`, `korri-<name>-program`, holds the frontend, the core and the
+# files the launch reads. The folder is generated, never committed: the publish
+# step and the image build take it from this output, so the netplay facts read
+# from the built core stay true. A generated plugin passes through the same
+# admission as a hand-written one: it has no private interface and receives no
+# extra authority.
+{ pkgs }:
 name: spec:
 let
   lib = pkgs.lib;
@@ -12,7 +17,7 @@ let
   # Omitting it takes nixpkgs' RetroArch, which is what every entry does today.
   # An override changes this core only: every other core keeps its own closure,
   # and the settings evidence is re-derived from the selected binary.
-  frontend = import ../retroarch/plugin.nix (
+  frontend = import ../retroarch/frontend.nix (
     { inherit pkgs; } // lib.optionalAttrs (spec ? frontend) { base = spec.frontend; }
   );
 
@@ -24,6 +29,7 @@ let
   );
 
   json = builtins.toJSON;
+  coreBase = builtins.baseNameOf spec.coreFile;
   # Upstream names info files after the actual library, not the catalogue key.
   # libretro-core-info is v1.22.2 from the publisher's locked nixpkgs.
   coreInfo = "${pkgs.libretro-core-info}/share/retroarch/cores/${lib.removeSuffix ".so" (builtins.baseNameOf spec.coreFile)}.info";
@@ -51,11 +57,23 @@ let
     ${systemEntries}
     }
     ${lib.optionalString (groups != { }) "export const groups = ${json groups}"}
+    export const programs = {
+      retroarch: {
+        nix: { flake: ${json "../..#korri-${name}-program"} },
+        paths: {
+          retroarch: "bin/retroarch",
+          ${json name}: ${json "lib/retroarch/cores/${coreBase}"},
+          "core-info": "share/retroarch/cores",
+          "retroarch-settings": "share/retroarch/settings.json",
+          autoconfig: "share/libretro/autoconfig",
+        },
+      },
+    }
     export const runners = {
       ${json name}: {
         family: "@korri:retroarch",
-        program: "retroarch",
-        core: ${json name},
+        program: "retroarch/retroarch",
+        core: ${json "retroarch/${name}"},
         systems: ${json systemIds},${
           lib.optionalString (spec ? layouts) "\n        layouts: ${json spec.layouts},"
         }
@@ -101,60 +119,37 @@ let
           --output "$out"
       '';
 
-  # The generated runner names its program and core by key, and both keys land
-  # in one merged set. A catalogue entry that reuses a frontend key would
-  # replace the frontend entry with no message, and the runner would then point
-  # its program at a core library. That failure would first appear at launch on
-  # a device, so refuse it here instead.
-  frontendKeys = lib.unique (lib.attrNames frontend.packages ++ lib.attrNames frontend.files);
-
-  # Regular files, never symlinks: the builder refuses a symlinked source.
+  # Regular files, never symlinks: korrid refuses a symlinked source.
   # policy.ts owns the nested schema; render-settings.ts owns native output.
   # settings.ts is the selected frontend's source-checked cfg-key/type evidence.
   # All stay effect-free TS source. The host owns no parallel settings schema.
-  source = pkgs.runCommand "korri-core-source-${name}" { } ''
+  folder = pkgs.runCommand "korri-${name}-folder" { } ''
     mkdir -p "$out"
     cp ${./retroarch.ts} "$out/retroarch.ts"
     cp ${../retroarch/policy.ts} "$out/policy.ts"
     cp ${../retroarch/render-settings.ts} "$out/render-settings.ts"
     cp ${frontend.packages.retroarch-settings}/settings.ts "$out/settings.ts"
     cp ${pluginSource} "$out/plugin.ts"
-    chmod u+w "$out/retroarch.ts" "$out/settings.ts" "$out/plugin.ts"
+    chmod 0644 "$out"/*.ts
+  '';
+
+  # The runner carries its own frontend and its own core. Two cores on a
+  # device share one RetroArch store path; they never share a dependency the
+  # player can remove. RetroArch 1.22.2's GET_STATUS reads the current core's
+  # info record and dereferences its system_id. Without an info directory
+  # that record has none, so korrid's status readback (open menu, netplay
+  # hosting) crashed RetroArch on the Mini V2 on 2026-10-27. Ship the pinned
+  # core info.
+  program = pkgs.runCommand "korri-${name}-program" { } ''
+    mkdir -p "$out/bin" "$out/lib/retroarch/cores" "$out/share/retroarch" "$out/share/libretro"
+    ln -s ${frontend.packages.retroarch}/bin/retroarch "$out/bin/retroarch"
+    ln -s ${spec.coreFile} "$out/lib/retroarch/cores/${coreBase}"
+    ln -s ${pkgs.libretro-core-info}/share/retroarch/cores "$out/share/retroarch/cores"
+    ln -s ${frontend.packages.retroarch-settings}/settings.json "$out/share/retroarch/settings.json"
+    ln -s ${frontend.packages.autoconfig}/share/libretro/autoconfig "$out/share/libretro/autoconfig"
   '';
 in
-assert lib.assertMsg (!lib.elem name frontendKeys) (
-  "libretro catalogue entry ${name} collides with the RetroArch frontend key "
-  + "${name}. Rename the catalogue entry; a core may not replace a frontend "
-  + "package or file."
-);
-# The package is what a device installs. The source is exposed beside it so
-# checks and fixtures can read the exact generated text.
-(mkPlugin {
-  publisher.namespace = "@korri";
-  inherit source;
-  # The runner carries its own frontend and its own core. Two cores installed
-  # together share one RetroArch store path; they never share a dependency the
-  # player can remove.
-  plugin =
-    { pkgs }:
-    {
-      # RetroArch 1.22.2's GET_STATUS reads the current core's info record and
-      # dereferences its system_id. Without an info directory that record has
-      # none, so korrid's status readback (open menu, netplay hosting) crashed
-      # RetroArch on the Mini V2 on 2026-10-27. Ship the pinned core info.
-      packages = frontend.packages // {
-        ${name} = spec.core;
-        core-info = pkgs.libretro-core-info;
-      };
-      files = frontend.files // {
-        ${name} = spec.coreFile;
-        core-info = "${pkgs.libretro-core-info}/share/retroarch/cores";
-      };
-    };
-}).overrideAttrs
-  (old: {
-    passthru = (old.passthru or { }) // {
-      inherit source coreInfo;
-      generatedPlugin = pluginSource;
-    };
-  })
+{
+  inherit folder program coreInfo frontend;
+  generatedPlugin = pluginSource;
+}

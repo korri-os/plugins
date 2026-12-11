@@ -1,8 +1,8 @@
 # Keep the committed catalogue example equal to the source that mGBA ships.
-{ pkgs, mkPlugin }:
+{ pkgs }:
 let
-  libretro = import ./default.nix { inherit pkgs mkPlugin; };
-  generated = libretro.packages."korri-plugin-mgba".generatedPlugin;
+  libretro = import ./default.nix { inherit pkgs; };
+  generated = libretro.cores.mgba.generatedPlugin;
   committed = ./examples/mgba.plugin.ts;
 in
 pkgs.runCommand "korri-libretro-example-check" { } ''

@@ -45,7 +45,7 @@ for (const [core, systemIds] of Object.entries(expected)) {
   const request = {
     runnerId: `@korri:${core}/${core}`, program: "/program", corePath: "/core",
     contentPath: "/rom", accountRoot: "/account", saveRoot: "/saves", cacheRoot: "/cache",
-    files: { autoconfig: "/autoconfig" }, artifacts: {},
+    files: { "retroarch/autoconfig": "/autoconfig" }, artifacts: {},
   }
   const launch = plugin.handlers["launch.prepare"]
   const original = launch(request)

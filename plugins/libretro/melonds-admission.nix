@@ -1,7 +1,7 @@
 # Reuse the locked Core's compiled library, just like its published-game-launch
 # gate. No Core source edit, device installation, or emulator execution.
 {
-  package,
+  fixture,
   korridPackage,
   coreSource,
 }:
@@ -20,7 +20,7 @@ korridPackage.overrideAttrs (old: {
     runHook postInstall
   '';
   postInstall = "";
-  KORRI_MELONDS_PACKAGE = package;
+  KORRI_MELONDS_PACKAGE = fixture;
   postPatch = (old.postPatch or "") + ''
     cp ${./melonds-admission.rs} tests/melonds_admission.rs
     # Cargo integration checks also compile Core's probe binaries. Supply the

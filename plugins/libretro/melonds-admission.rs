@@ -1,4 +1,5 @@
-//! Actual producer manifest, locked Core registry parser, and sandbox callback.
+//! The generated melonDS folder's launch fixture (its sources and its program's
+//! files, Core ADR 0107), locked Core registry parser, and sandbox callback.
 //! This check never installs a selection or starts an emulator.
 use korrid::{
     launcher::plugin_launch::{PluginLaunchInput, evaluate_snapshot},
@@ -9,18 +10,13 @@ use korrid::{
 use serde::Deserialize;
 use std::{collections::BTreeMap, fs, path::PathBuf};
 
-// These fields are read from the builder's real manifest, as in Core's
-// tests/published_game_launch.rs. Unrelated manifest fields remain producer-owned.
+// The launch fixture's manifest: the folder's inventory and its program's
+// files under their `retroarch/<key>` names.
 #[derive(Deserialize)]
 struct Manifest {
-    publisher: Publisher,
     entry: String,
     sources: Vec<String>,
     files: BTreeMap<String, PathBuf>,
-}
-#[derive(Deserialize)]
-struct Publisher {
-    namespace: String,
 }
 
 #[test]
@@ -28,7 +24,6 @@ fn packaged_melonds_panes_layouts_and_launch() {
     let package = PathBuf::from(std::env::var_os("KORRI_MELONDS_PACKAGE").unwrap());
     let manifest: Manifest =
         serde_json::from_slice(&fs::read(package.join("manifest.json")).unwrap()).unwrap();
-    assert_eq!(manifest.publisher.namespace, "@korri");
     let registry = PluginRegistry::from_installed(vec![EnabledPackage {
         id: "@korri:melonds".into(),
         package: package.clone(),
@@ -36,9 +31,6 @@ fn packaged_melonds_panes_layouts_and_launch() {
         entry: manifest.entry.clone(),
         sources: manifest.sources.clone(),
         requires: Vec::new(),
-        hosts: Vec::new(),
-        credential_host: None,
-        credential_token_url: None,
     }])
     .expect("locked Core must admit the packaged source graph and typed panes/layouts");
     let system = registry.systems().values().next().unwrap();
@@ -93,8 +85,8 @@ fn packaged_melonds_panes_layouts_and_launch() {
             "runnerId": runner.id,
             "layout": layout,
             "familyId": "@korri:retroarch",
-            "program": manifest.files["retroarch"],
-            "corePath": manifest.files["melonds"],
+            "program": manifest.files["retroarch/retroarch"],
+            "corePath": manifest.files["retroarch/melonds"],
             "contentPath": "/games/tetris.nds",
             "accountRoot": "/account",
             "saveRoot": "/saves",

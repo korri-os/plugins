@@ -12,8 +12,8 @@ for (const [core, path] of Object.entries(packages)) {
   assert.deepEqual(Object.keys(plugin.systems), [expected[core]])
   const input = {
     runnerId: `@korri:${core}/${core}`,
-    program: manifest.files.retroarch,
-    corePath: manifest.files[core],
+    program: manifest.files["retroarch/retroarch"],
+    corePath: manifest.files[`retroarch/${core}`],
     contentPath: "/media/Selected '; $(touch injected).game",
     accountRoot: "/account/Player One",
     saveRoot: "/saves/Player One/game",
@@ -22,7 +22,7 @@ for (const [core, path] of Object.entries(packages)) {
     artifacts: {},
   }
   const output = plugin.handlers["launch.prepare"](input)
-  assert.equal(output.command, manifest.files.retroarch)
+  assert.equal(output.command, manifest.files["retroarch/retroarch"])
   assert.deepEqual(output.args, ["--config", `${input.accountRoot}/retroarch.cfg`,
     "-L", input.corePath, input.contentPath])
   const config = output.files.find((f: {path: string}) => f.path.endsWith("retroarch.cfg")).content
