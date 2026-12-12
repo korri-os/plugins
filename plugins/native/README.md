@@ -60,7 +60,7 @@ The plan:
 | Field | Value |
 | --- | --- |
 | command | the release's program |
-| args | the game file |
+| args | none: korrid passes exactly the entry's `args` |
 | cwd | `paths.cwd`; otherwise `{program-dir}` |
 | `XDG_DATA_HOME`, `XDG_CONFIG_HOME` | `{saves}` when the release names a save location; otherwise `{saves}/save` |
 | `XDG_CACHE_HOME` | `paths.cache`; otherwise `{cache}` |
@@ -68,9 +68,10 @@ The plan:
 | directories | every save location, the cache folder and every `logs` folder |
 | saveLocations | the release's save locations; otherwise one location, `save`, at `{saves}/save` |
 
-The library's existing place values change the plan as for any runner:
-`args: {prepend, append}` wraps the game file, `env` sets or removes
-variables.
+A release program gets exactly the `args` and `env` its entry writes
+(Korri ADR 0100, owner decision 2026-12-11): korrid adds no game file
+argument, so an entry that wants one writes `{content}` in its `args`.
+`env` sets or removes variables.
 
 Install on a device:
 

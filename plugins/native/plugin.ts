@@ -41,7 +41,9 @@ function prepareLaunch(input: PluginLaunchInput): LaunchOutput {
     declared.length > 0 ? declared : [{ key: "save", kind: "save", path: data }]
   return {
     command: program,
-    args: [contentPath],
+    // korrid gives a release program exactly the args its entry writes and
+    // ignores a runner's own (Korri d2ab77e59, owner 2026-12-11).
+    args: [],
     env: {
       XDG_DATA_HOME: data,
       XDG_CONFIG_HOME: data,
