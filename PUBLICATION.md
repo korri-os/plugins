@@ -47,7 +47,10 @@ nix run .#korri-plugins-publish -- OUTPUT_DIR \
 
 The output is flat on purpose, so a release page serves it as it is.
 `.github/workflows/plugin-source.yml` publishes a dispatched commit as a
-GitHub release; `https://github.com/korri-os/plugins/releases/latest/download/catalog.json`
+GitHub release `source-build-<12 digits>` (drafted, filled, then published:
+the repository's releases are immutable); the first one,
+`source-build-3ab3e3beec09`, was published from aka on 2026-12-11 (116
+plugins, 802 files, 308 MB, key `korri-plugins-source-1`); `https://github.com/korri-os/plugins/releases/latest/download/catalog.json`
 is the official source URL. Any other host works the same way: copy the folder.
 
 ## Checks

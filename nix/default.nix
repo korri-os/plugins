@@ -146,6 +146,22 @@ flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
       '';
     };
     cemuBench = import ../plugins/cemu/bench { pkgs = heldPkgs; };
+    # PUBLICATION.md: this repository's plugin source, written by Core's
+    # korri-publish (ADR 0107, plugin sources).
+    publishSource = pkgs.writeShellApplication {
+      name = "korri-plugins-publish";
+      runtimeInputs = [
+        pkgs.git
+        pkgs.gnutar
+        pkgs.jq
+        pkgs.coreutils
+      ];
+      text = ''
+        export PATH="$PATH:${pkgs.lib.makeBinPath [ pkgs.nix ]}"
+        export PATH="${builtins.dirOf korri.apps.${system}.korri-publish.program}:$PATH"
+        exec bash ${./publish-source.sh} "$@"
+      '';
+    };
   in
   {
     packages = {
@@ -209,6 +225,10 @@ flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
       korri-retroarch-check = retroarchCheck;
     };
     apps = sunshine.apps // {
+      korri-plugins-publish = {
+        type = "app";
+        program = "${publishSource}/bin/korri-plugins-publish";
+      };
       korri-cemu-bench = {
         type = "app";
         program = "${cemuBench}/bin/korri-cemu-bench";
