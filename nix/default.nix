@@ -54,6 +54,15 @@ flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
         path = korri-listening + "/contracts/player";
       };
     };
+    # Korri ADR 0123: the video player program of plugins/player, with the
+    # same treaty crate.
+    korriVideoPlayer = import ../services/korri-video-player/package.nix {
+      inherit pkgs;
+      treaty = builtins.path {
+        name = "korri-player-treaty";
+        path = korri-listening + "/contracts/player";
+      };
+    };
     # ADR 0099: the Rust viewer is the only client. Both systems build its
     # program: the AYN Thor streams with the aarch64 one (stateful V4L2 on
     # the SM8550 Iris decoder, korri#707). It builds on an aarch64 builder,
@@ -197,6 +206,7 @@ flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
       starter-pack-cartridges = starterPackCartridges;
       korri-cemu-bench = cemuBench;
       korri-player = korriPlayer;
+      korri-video-player = korriVideoPlayer;
     }
     // pkgs.lib.optionalAttrs hasViewer {
       korri-viewer-program = viewerProgram;
