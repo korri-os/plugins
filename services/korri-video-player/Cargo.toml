@@ -8,6 +8,8 @@ publish = false
 [dependencies]
 gstreamer = "0.24"
 gstreamer-video = { version = "0.24", features = ["v1_20"] }
+gstreamer-audio = { version = "0.24", features = ["v1_20"] }
+pipewire = { version = "0.10", features = ["v0_3_49"] }
 x11rb = "0.13"
 # Korri's contracts/player (ADR 0112). `treaty/` is a copy of that crate,
 # placed by package.nix from the Core input, or by bench/sync.sh for a build

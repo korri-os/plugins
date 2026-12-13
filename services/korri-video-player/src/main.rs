@@ -6,7 +6,11 @@
 //!
 //! korrid binds `<socket>`; the player connects to it and speaks
 //! `korri-player-treaty`. It opens its window at start and keeps it until it
-//! exits; korrid finds it by the unit's PIDs and makes it full screen.
+//! exits; korrid finds it by the unit's PIDs and makes it full screen. Its
+//! PipeWire stream is made at start too, inactive, so korrid can set the
+//! media level before the first sound.
+mod audio;
+mod audiosink;
 mod engine;
 mod item;
 mod link;
@@ -52,6 +56,7 @@ fn run(socket: &str) -> Result<(), String> {
     gst::init().map_err(|e| format!("GStreamer: {e}"))?;
     gst::log::set_active(false);
     let (inbox, messages) = mpsc::channel::<engine::Msg>();
+    audio::start()?;
     let window = window::open(inbox.clone())?;
     let stream = link::connect(socket)?;
     let events = link::start(stream, inbox.clone())?;

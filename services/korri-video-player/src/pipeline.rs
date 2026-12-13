@@ -1,6 +1,7 @@
 //! One clocked playbin: glimagesink draws into the player's window with
-//! GLES on EGL/X11, and pipewiresink plays the sound through the player's
-//! own PipeWire stream and gives the pipeline its clock.
+//! GLES on EGL/X11, and the stream sink (`audiosink.rs`) plays the sound
+//! through the player's own PipeWire stream and gives the pipeline its
+//! clock.
 //!
 //! Hardware decoders (the stateful `v4l2h264dec` and `v4l2h265dec` on the
 //! Thor's Iris) win by rank. When one fails before the item started, the
@@ -14,11 +15,6 @@ use gstreamer as gst;
 use gstreamer_video as gst_video;
 use std::collections::HashMap;
 use std::sync::{mpsc, OnceLock};
-
-/// The node's properties. The unit also sets `state.restore-props=false`
-/// through `PIPEWIRE_PROPS`; korrid sets the level (ADR 0112).
-const STREAM: &str = "props, media.role=Movie, media.category=Playback, \
-                      node.name=korri-video-player, state.restore-props=false";
 
 pub struct Pipeline {
     pub playbin: gst::Element,
@@ -35,6 +31,12 @@ impl Drop for Pipeline {
         // Ends the bus thread.
         self.bus.set_flushing(true);
     }
+}
+
+/// A decoder element, not a bin that holds one (decodebin, uridecodebin).
+fn is_decoder(factory: &gst::ElementFactory) -> bool {
+    let klass = factory.klass();
+    klass.contains("Decoder") && !klass.contains("Bin")
 }
 
 fn is_hardware_decoder(factory: &gst::ElementFactory) -> bool {
@@ -99,12 +101,7 @@ impl Pipeline {
         // SAFETY: the window id comes from window::open and lives as long as
         // the process.
         unsafe { overlay.set_window_handle(window as usize) };
-        let audio_sink = make("pipewiresink")?;
-        audio_sink.set_property("client-name", "korri-video-player");
-        let props: gst::Structure = STREAM
-            .parse()
-            .map_err(|e| format!("stream properties: {e}"))?;
-        audio_sink.set_property("stream-properties", props);
+        let audio_sink = crate::audiosink::bin()?;
         playbin.set_property("video-sink", &video_sink);
         playbin.set_property("audio-sink", &audio_sink);
         setup.attach(&playbin);
@@ -113,7 +110,7 @@ impl Pipeline {
             .ok_or("playbin is not a bin")?;
         bin.connect_deep_element_added(|_, _, element| {
             if let Some(factory) = element.factory() {
-                if factory.klass().contains("Decoder") {
+                if is_decoder(&factory) {
                     eprintln!("korri-video-player: decoder {}", factory.name());
                 }
             }
@@ -161,7 +158,7 @@ impl Pipeline {
                     .into_iter()
                     .flatten()
                     .filter_map(|e| e.factory())
-                    .filter(|f| f.klass().contains("Decoder"))
+                    .filter(is_decoder)
                     .map(|f| f.name().to_string())
                     .collect()
             })
