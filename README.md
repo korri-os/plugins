@@ -269,12 +269,13 @@ against `$RUNTIME_DIRECTORY/tailscaled.sock`:
 | korrid writes | The account host runs | It answers |
 |---|---|---|
 | `status` | `tailscale status --json` | `signed_in{account_name}` (the login name) while Running, Starting or Stopped; `signed_out{reason:"expired"}` when the node key ran out; `signed_out` otherwise; `signin_failed{reason:"daemon_unreachable"}` when the daemon does not answer |
-| `signin-qr` | `tailscale up --json --accept-dns=false --timeout=890s` | `qr_code{challenge_url}` with the first login link, `qr_refreshed{challenge_url}` with each new one, then `signed_in{account_name}`, or `signin_failed{reason}` |
+| `signin-qr` | `tailscale up --json --accept-dns=true --timeout=890s` | `qr_code{challenge_url}` with the first login link, `qr_refreshed{challenge_url}` with each new one, then `signed_in{account_name}`, or `signin_failed{reason}` |
 | `signout` | `tailscale logout` | `signed_out` |
 
 korrid draws the QR code from the link. `up` gets no `--reset`: the account
-host always passes the same non-default flag (`--accept-dns=false`), so a new
-sign-in after the node key expires needs no reset of the stored settings. With the `authkey` credential
+host always passes the same flags, and it names `--accept-dns=true`, so a new
+sign-in after the node key expires, or on a node that signed in with
+`--accept-dns=false`, needs no reset of the stored settings. With the `authkey` credential
 (`korri plugins credential set @korri:tailscale authkey --credential-stdin`;
 `LoadCredentialEncrypted=authkey:tailscale.authkey` on `tailscaled`, Core
 ADR 0117), the account host passes `--auth-key=file:$CREDENTIALS_DIRECTORY/authkey` and
@@ -286,10 +287,21 @@ On a host without Korri's surface, an operator can still log in by hand: set
 and `SOCKET` to the reported runtime directory plus `/tailscaled.sock`, then:
 
 ```sh
-sudo "$TAILSCALE_CLI" --socket="$SOCKET" up --accept-dns=false
+sudo "$TAILSCALE_CLI" --socket="$SOCKET" up --accept-dns=true
 ```
 
-Host DNS integration is not implemented. State survives disablement and
+MagicDNS (korri#703): tailscaled sets its DNS server and routing domains on
+`tailscale0` in systemd-resolved itself. It runs as the dynamic user
+`tailscaled`, which resolved's polkit defaults refuse, so the program ships a
+polkit rule, `share/polkit-1/rules.d/50-korri-tailscale-dns.rules`. It allows
+only the user `tailscaled`, only resolved's link actions that tailscaled
+calls, and only on `tailscale0`. Before each start, `tailscaled.service`
+links the rule into `/run/polkit-1/rules.d` with `systemd-tmpfiles` and
+reloads polkit, both as root (`ExecStartPre=-+`). The link ends with the boot
+and is made again at the next start. A node that signed in with
+`--accept-dns=false` turns MagicDNS on with `tailscale set --accept-dns=true`.
+`nix build .#checks.x86_64-linux.korri-tailscale-dns` proves the rule in a
+VM. State survives disablement and
 ordinary removal; `remove --purge` deletes it. Restoring an older package does
 not restore older application data.
 
