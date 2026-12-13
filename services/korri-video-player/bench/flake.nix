@@ -56,7 +56,7 @@
             ln -s ${pkgs.pipewire}/bin/pw-dump "$out/bin/pw-dump"
             printf '#!%s\nexec %s %s "$@"\n' ${pkgs.runtimeShell} ${python}/bin/python3 "$out/share/drive.py" > "$out/bin/korri-video-drive"
             printf '#!%s\nexec %s %s "$@"\n' ${pkgs.runtimeShell} ${python}/bin/python3 "$out/share/origin.py" > "$out/bin/korri-video-origin"
-            chmod +x "$out/bin/"*
+            chmod +x "$out/bin/korri-video-drive" "$out/bin/korri-video-origin"
           '';
         };
       x86 = forSystem "x86_64-linux";

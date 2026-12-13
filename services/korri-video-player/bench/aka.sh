@@ -5,7 +5,8 @@
 # with DISPLAY set, as korri-watching-player.service has it.
 #
 # Usage: bench/aka.sh PLAYER   (the Nix build's bin/korri-video-player)
-# Writes results/aka.json and results/aka.png.
+# GST_PLUGIN_FEATURE_RANK=vah264dec:NONE measures software decode.
+# Writes results/aka${BENCH_TAG}.json and results/aka${BENCH_TAG}.png.
 set -euo pipefail
 player=$1
 here=$(cd "$(dirname "$0")" && pwd)
@@ -47,8 +48,9 @@ timeout 300 systemd-run --user --wait --pipe --collect --unit=korri-watching-pla
   --setenv=DISPLAY="$display" --setenv=SWAYSOCK="$swaysock" \
   --setenv=PIPEWIRE_PROPS='{ state.restore-props = false }' \
   --setenv=PATH="$PATH" --setenv=GST_PLUGIN_SYSTEM_PATH_1_0="${GST_PLUGIN_SYSTEM_PATH_1_0:-}" \
-  --setenv=BENCH_SHOT="grim -s 0.5 $PWD/results/aka.png" --setenv=WAYLAND_DISPLAY="$wayland" \
-  "$(command -v python3)" "$here/drive.py" "$player" http://127.0.0.1:8771 "$secret" > results/aka.json
+  --setenv=GST_PLUGIN_FEATURE_RANK="${GST_PLUGIN_FEATURE_RANK:-}" \
+  --setenv=BENCH_SHOT="grim -s 0.5 $PWD/results/aka${BENCH_TAG:-}.png" --setenv=WAYLAND_DISPLAY="$wayland" \
+  "$(command -v python3)" "$here/drive.py" "$player" http://127.0.0.1:8771 "$secret" > "results/aka${BENCH_TAG:-}.json"
 status=$?
 set -e
 echo "drive exit $status" >&2
