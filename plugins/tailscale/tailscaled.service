@@ -8,6 +8,16 @@ Type=notify
 # (Korri ADR 0117): the node's identity lives in the state folder, so it
 # survives an update and the move from the package with the same id.
 DynamicUser=yes
+# The polkit rule of korri#703 names this user.
+User=tailscaled
+# tailscaled sets its MagicDNS server and routing domains in
+# systemd-resolved itself (korri#703). resolved asks polkit, and polkit
+# refuses this user by default. `+` runs these two lines as root: they put
+# the plugin's rule (only this user, only resolved's settings of
+# tailscale0) in /run/polkit-1/rules.d, then make polkit load it before
+# tailscaled asks. `-` keeps a failure here from stopping the tailnet.
+ExecStartPre=-+systemd-tmpfiles --create {program:tailscale/dns}
+ExecStartPre=-+systemctl try-reload-or-restart polkit.service
 ExecStart={program:tailscale/daemon} --state=${STATE_DIRECTORY}/tailscaled.state --socket=${RUNTIME_DIRECTORY}/tailscaled.sock --port=41641
 ExecStopPost={program:tailscale/daemon} --cleanup
 CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW

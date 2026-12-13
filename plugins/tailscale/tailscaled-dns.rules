@@ -1,0 +1,24 @@
+// @korri:tailscale (korri#703): tailscaled sets its own MagicDNS server and
+// routing domains in systemd-resolved. It runs as the dynamic user
+// `tailscaled` (tailscaled.service), which resolved's polkit defaults
+// refuse. Allow that user only resolved's link actions that tailscaled
+// calls, and only on its own link, `tailscale0`.
+polkit.addRule(function (action, subject) {
+  var link = [
+    "org.freedesktop.resolve1.set-dns-servers",
+    "org.freedesktop.resolve1.set-domains",
+    "org.freedesktop.resolve1.set-default-route",
+    "org.freedesktop.resolve1.set-llmnr",
+    "org.freedesktop.resolve1.set-mdns",
+    "org.freedesktop.resolve1.set-dnssec",
+    "org.freedesktop.resolve1.set-dns-over-tls",
+    "org.freedesktop.resolve1.revert"
+  ];
+  if (
+    subject.user == "tailscaled" &&
+    action.lookup("interface") == "tailscale0" &&
+    link.indexOf(action.id) >= 0
+  ) {
+    return polkit.Result.YES;
+  }
+});

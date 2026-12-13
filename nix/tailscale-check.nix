@@ -46,6 +46,20 @@ pkgs.runCommand "korri-tailscale-package-check" { nativeBuildInputs = [ pkgs.jq 
   grep -Fx 'LoadCredentialEncrypted=authkey:tailscale.authkey' "$unit"
   ! grep -q '^LoadCredential=' "$unit"
 
+  # korri#703: before each start, as root, the unit links the polkit rule
+  # into /run and makes polkit load it. The rule names the unit's user and
+  # tailscaled's own link, and no tailnet.
+  grep -F 'dns: "lib/tmpfiles.d/korri-tailscale-dns.conf",' $source/plugin.ts
+  grep -Fx 'User=tailscaled' "$unit"
+  grep -Fx 'ExecStartPre=-+systemd-tmpfiles --create {program:tailscale/dns}' "$unit"
+  grep -Fx 'ExecStartPre=-+systemctl try-reload-or-restart polkit.service' "$unit"
+  rules=$program/share/polkit-1/rules.d/50-korri-tailscale-dns.rules
+  grep -Fx "L+ /run/polkit-1/rules.d/50-korri-tailscale-dns.rules - - - - $rules" \
+    $program/lib/tmpfiles.d/korri-tailscale-dns.conf
+  grep -F 'subject.user == "tailscaled"' "$rules"
+  grep -F 'action.lookup("interface") == "tailscale0"' "$rules"
+  if grep -q 'ts\.net' "$rules"; then exit 1; fi
+
   "$cli" version > cli-version
   "$daemon" --version > daemon-version
   test "$(head -n 1 cli-version)" = ${pkgs.lib.escapeShellArg pkgs.tailscale.version}
