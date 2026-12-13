@@ -322,6 +322,16 @@ flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
           inherit pkgs devDeclaration;
           tailscale = tailscaleProgram;
         };
+      }
+      # korri#703: the unit file lets tailscaled set its own link's DNS in
+      # systemd-resolved, in a VM (needs KVM; aka is x86_64).
+      // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isx86_64 {
+        korri-tailscale-dns = import ./tailscale-dns-vm.nix {
+          inherit pkgs;
+          program = tailscaleProgram;
+        };
+      }
+      // {
         korri-retroarch-plugin = folderCheck "retroarch" { };
         korri-retroarch-package = import ./retroarch-check.nix {
           inherit pkgs;
