@@ -232,7 +232,10 @@ fn sign_in(
     command.arg(format!("--socket={}", socket.display())).args([
         "up",
         "--json",
-        "--accept-dns=false",
+        // MagicDNS: tailscaled sets the tailnet's DNS in systemd-resolved
+        // (korri#703). Named, so that `up` also turns it on for a node
+        // that signed in with `--accept-dns=false`, without `--reset`.
+        "--accept-dns=true",
         UP_TIMEOUT,
     ]);
     if let Some(key) = &key {
