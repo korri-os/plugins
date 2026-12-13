@@ -1,0 +1,18 @@
+[package]
+name = "korri-video-player"
+version = "0.1.0"
+edition = "2021"
+description = "Plays a movie or an episode in its own X11 window, with sound through its own PipeWire stream (Korri ADR 0123)."
+publish = false
+
+[dependencies]
+gstreamer = "0.24"
+gstreamer-video = { version = "0.24", features = ["v1_20"] }
+x11rb = "0.13"
+# Korri's contracts/player (ADR 0112). `treaty/` is a copy of that crate,
+# placed by package.nix from the Core input, or by bench/sync.sh for a build
+# outside Nix; it is not committed.
+korri-player-treaty = { path = "treaty" }
+
+[profile.release]
+lto = "thin"
