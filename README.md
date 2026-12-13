@@ -38,6 +38,7 @@ does not update device images or grant permission approval. See
 | `korri-steam-host` | The Steam plugin's `engine` runner's engine host, built from the `steam-engine-map` input (the public map is empty) | `plugins/steam/engine-host/` |
 | `korri-steam-host-aarch64` (x86_64 only) | The same host, cross-built for aarch64 | `plugins/steam/engine-host/` |
 | `korri-player` | The `@korri` player program (Korri ADR 0112), declared by the DEV plugin folder `plugins/player` (no plugin package yet) | `services/korri-player/` |
+| `korri-video-player` | The `@korri` video player program for watching (Korri ADR 0123), declared by `plugins/player` as `players.video` | `services/korri-video-player/` |
 | `starter-pack-cartridges` | Standalone content payload | `plugins/starter-pack/` |
 | `korri-ssh-program` | The `ssh` program of the plugin folder `@korri:ssh` (Korri ADR 0117) | `plugins/ssh/` |
 | `korri-sunshine-program` | The `sunshine` program of the plugin folder `@korri:sunshine` (Korri ADR 0117) | `plugins/sunshine/` and `services/sunshine/` |
