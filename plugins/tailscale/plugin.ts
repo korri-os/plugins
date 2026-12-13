@@ -12,6 +12,7 @@ export const programs = {
       daemon: "bin/tailscaled",
       account: "bin/korri-tailscale-account",
       unit: "lib/systemd/system/tailscaled.service",
+      dns: "lib/tmpfiles.d/korri-tailscale-dns.conf",
     },
   },
 }

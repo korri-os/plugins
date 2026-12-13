@@ -1,0 +1,5 @@
+# @korri:tailscale (korri#703): put the plugin's polkit rule, which lets
+# tailscaled set its own link's DNS in systemd-resolved, where polkit reads
+# rules. tailscaled.service applies this file before each start; /run ends
+# with the boot.
+L+ /run/polkit-1/rules.d/50-korri-tailscale-dns.rules - - - - @rules@
