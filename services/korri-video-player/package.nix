@@ -47,7 +47,8 @@ pkgs.rustPlatform.buildRustPackage {
     # avdec_h264, avdec_h265 and the rest: the software fallback; avdec_aac,
     # avdec_ac3, avdec_eac3 for sound
     gst.gst-libav
-    # pipewiresink: the native PipeWire stream that is the pipeline's clock
+    # libpipewire: the player's own native stream, which the pipeline's
+    # audio sink writes into and takes its clock from (src/audio.rs)
     pkgs.pipewire
     pkgs.glib-networking
   ];
