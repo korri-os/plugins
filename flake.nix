@@ -2,7 +2,7 @@
   description = "Korri plugin packages and release preparation";
 
   inputs = {
-    korri.url = "github:korri-os/korri/1f88bced9c893ee952bffe5fb0c2b9be6dfcaf5d";
+    korri.url = "github:korri-os/korri/e3c56e97a201236ef5e578c2b96d2c84e3138ef7";
     nixpkgs-eden.url = "github:NixOS/nixpkgs/02c087f3fe673c9e317f206a627cb6b910336dbe";
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     # Temporary: the previous nixpkgs lock, held for the plugins that cannot

@@ -43,7 +43,17 @@ nix run .#korri-plugins-publish -- OUTPUT_DIR \
 - Steam's engine host is built from the private engine map (Core ADR 0083),
   which is in no repository: pass it with `--override-input`. Without it the
   published engine host reports `engine_map_missing`.
-- `bitsybox` is not published (restricted license).
+- Every plugin folder is published (Core ADR 0042: each is licensed for
+  redistribution, and each acquisition provider and gallery lists only
+  what its upstream site publishes), except `bitsybox` (restricted
+  license) and `player` (a development folder). `@korri:itchio` acquires
+  `.bitsy` files, which only `bitsybox` runs, so it finds games that a
+  device from this source cannot start.
+- A folder ships only `plugin.ts` and what it imports (`korri-publish
+  sources FOLDER` lists them): tests, fixtures and benchmark data stay in
+  the repository.
+- A GitHub release holds at most 1,000 assets; the workflow fails before
+  any upload when the source has more files.
 
 The output is flat on purpose, so a release page serves it as it is.
 `.github/workflows/plugin-source.yml` publishes a dispatched commit as a

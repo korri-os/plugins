@@ -17,10 +17,10 @@ revision=$(git -C "$root" rev-parse HEAD)
   { echo "korri-plugins-publish: the checkout has uncommitted changes" >&2; exit 1; }
 
 # The folders this source publishes: every plugin folder but these, plus
-# every generated core. bitsybox: restricted license. player: a DEV folder.
-# The rest were never in the catalog this source replaces; adding one is a
-# publication decision, not a code change.
-excluded=" bitsybox player libretro cemu eden pyxel itchio tic80gallery wasm4gallery lowresnxgallery puzzlescript pyxelgallery steamgriddb "
+# every generated core (Core ADR 0042: @korri publishes only redistributable
+# content). bitsybox: restricted license. player: a DEV folder. libretro:
+# the generator of the core folders, not a plugin.
+excluded=" bitsybox player libretro "
 work=$(mktemp -d)
 trap 'chmod -R u+w "$work"; rm -rf "$work"' EXIT
 git -C "$root" archive --format=tar HEAD | tar -x -C "$work"

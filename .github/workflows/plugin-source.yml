@@ -96,6 +96,16 @@ jobs:
           path: ${{ runner.temp }}/sources
       - name: One source for both systems
         run: python3 .github/workflows/merge-sources.py "$RUNNER_TEMP/source" "$RUNNER_TEMP"/sources/source-*
+      - name: One release holds the whole source
+        # A GitHub release holds at most 1,000 assets. Fail before anything
+        # is uploaded rather than publish part of a source.
+        run: |
+          count=$(find "$RUNNER_TEMP/source" -maxdepth 1 -type f | wc -l)
+          echo "$count files"
+          if [ "$count" -ge 1000 ]; then
+            echo "::error::the source has $count files; a release holds at most 1,000 assets"
+            exit 1
+          fi
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}
