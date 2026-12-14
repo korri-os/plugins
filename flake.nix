@@ -16,9 +16,11 @@
     # The engine maps that korri-steam-host is built from (Core ADR 0083), one
     # `<system>/engine.map` per system. The public maps are empty on purpose;
     # the pinned engines' maps are private and are passed on aka with
-    # --override-input steam-engine-map path:<folder>.
+    # --override-input steam-engine-map path:<folder>. By default the input
+    # follows this flake, whose public maps are plugins/steam/engine-host/map:
+    # no path input, so no consumer's lock holds a local path.
     steam-engine-map = {
-      url = "path:./plugins/steam/engine-host/map";
+      follows = "";
       flake = false;
     };
   };
@@ -26,6 +28,7 @@
   # Index only. Publisher owns its package set; Core supplies the build interface.
   outputs =
     {
+      self,
       korri,
       nixpkgs,
       nixpkgs-held,
@@ -34,6 +37,13 @@
       steam-engine-map,
       ...
     }:
+    let
+      engineMap =
+        if steam-engine-map.outPath == self.outPath then
+          ./plugins/steam/engine-host/map
+        else
+          steam-engine-map;
+    in
     (import ./nix {
       inherit
         korri
@@ -41,8 +51,8 @@
         nixpkgs-held
         nixpkgs-eden
         flake-utils
-        steam-engine-map
         ;
+      steam-engine-map = engineMap;
     })
     // {
       ci = import ./nix {
@@ -52,8 +62,8 @@
           nixpkgs-held
           nixpkgs-eden
           flake-utils
-          steam-engine-map
           ;
+        steam-engine-map = engineMap;
         gitConfigFile = "/run/korri-github-source-auth/gitconfig";
       };
     };

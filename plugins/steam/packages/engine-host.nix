@@ -17,9 +17,9 @@ let
       ../engine-host/map
     ];
   };
-  # The map on its own, named by its content. The `steam-engine-map` input's
-  # default is a relative path, so its outPath is a subfolder of the whole
-  # publisher source: interpolating it directly made every publisher file a
+  # The map on its own, named by its content. By default the map is a
+  # subfolder of the whole publisher source (the `steam-engine-map` input
+  # follows this flake): interpolating it directly made every publisher file a
   # build input of the host (the plugin churn check's helper case).
   # One system's map only: a change to the other system's map does not
   # rebuild this host.

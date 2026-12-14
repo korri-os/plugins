@@ -395,7 +395,7 @@
         "nixpkgs": "nixpkgs_4",
         "nixpkgs-eden": "nixpkgs-eden_2",
         "nixpkgs-held": "nixpkgs-held_2",
-        "steam-engine-map": "steam-engine-map_2"
+        "steam-engine-map": []
       }
     },
     "rust-overlay": {
@@ -456,18 +456,6 @@
         "korri",
         "plugins"
       ]
-    },
-    "steam-engine-map_2": {
-      "flake": false,
-      "locked": {
-        "path": "./plugins/steam/engine-host/map",
-        "type": "path"
-      },
-      "original": {
-        "path": "./plugins/steam/engine-host/map",
-        "type": "path"
-      },
-      "parent": []
     },
     "systems": {
       "locked": {
