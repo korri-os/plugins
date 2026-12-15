@@ -27,6 +27,18 @@ home="$root/home"
 runtimes="$root/runtime"
 runtime="$runtimes/$(basename "$KORRI_STEAM_RUNTIME")"
 fhs=@fhs@/bin/korri-steam-engine-fhs
+# Korri's nested sandbox (Korri ADR 0124) spells the game unit's X display as
+# its socket path, unix:/tmp/.X11-unix/XN. Landlock denies libxcb's abstract
+# socket for :N, and libxcb stops there. The FHS and pressure-vessel read only
+# the :N spelling: given the path, each puts an empty /tmp/.X11-unix in its
+# sandbox, and Wine finds no X server (asama, 2026-12-14: Hades ran and never
+# showed a window). So both sandboxes get :N and share socket XN at its own
+# path; `env` gives the game the path spelling back inside them.
+game_display=()
+if [[ "${DISPLAY:-}" =~ ^unix:/tmp/\.X11-unix/X([0-9]+)$ ]]; then
+  game_display=(env "DISPLAY=$DISPLAY")
+  export DISPLAY=":${BASH_REMATCH[1]}"
+fi
 
 say() { printf 'steam-engine-session: %s\n' "$*" >&2; }
 notify() {
@@ -373,7 +385,7 @@ fi
 # launch"), never hands the pads to the game, and the game gets no input.
 placeholder=""
 if [[ -n "${DISPLAY:-}" && -n "${GAMESCOPE_WAYLAND_DISPLAY:-}" ]]; then
-  "$fhs" python3 @placeholder@ 7>&- &
+  "$fhs" "${game_display[@]}" python3 @placeholder@ 7>&- &
   placeholder=$!
 fi
 
@@ -388,10 +400,10 @@ say "AppID $appid: $os entry, $EXE as $exe"
 if [[ "$os" == windows ]]; then
   # Proton in the runtime it was built for, as Steam starts it: the runtime's
   # entry point, then Proton's own command line (its toolmanifest.vdf).
-  "$fhs" "$runtime/_v2-entry-point" --verb=waitforexitandrun -- \
+  "$fhs" "$runtime/_v2-entry-point" --verb=waitforexitandrun -- "${game_display[@]}" \
     "$KORRI_PROTON_CACHYOS/proton" waitforexitandrun "$exe" "${ARGV[@]}" 7>&- &
 else
-  "$fhs" "$exe" "${ARGV[@]}" 7>&- &
+  "$fhs" "${game_display[@]}" "$exe" "${ARGV[@]}" 7>&- &
 fi
 game=$!
 game_started=$SECONDS

@@ -569,7 +569,7 @@ class EngineSessionTests(unittest.TestCase):
             (game_dir / name).write_text(
                 f"#!{sys.executable}\nimport json, os, sys\n"
                 f"open({str(Path(temporary.name) / 'game.json')!r}, 'w').write(json.dumps("
-                "{'argv': sys.argv, 'native': True}))\n")
+                "{'argv': sys.argv, 'native': True, 'display': os.environ.get('DISPLAY')}))\n")
             (game_dir / name).chmod(0o755)
         if prepare:
             prepare(root, game_dir)
@@ -578,9 +578,14 @@ class EngineSessionTests(unittest.TestCase):
         notify = bin_dir / "systemd-notify"
         notify.write_text(f"#!{sys.executable}\nimport sys\nopen({str(root / 'statuses')!r}, 'a').write(sys.argv[1] + '\\n')\n")
         notify.chmod(0o755)
+        # The FHS stand-in records the DISPLAY it was given and, as the FHS
+        # does, puts its /usr/bin (with env) on the PATH of what it runs.
         fhs = root / "fhs/bin/korri-steam-engine-fhs"
         fhs.parent.mkdir(parents=True)
-        fhs.write_text("#!/bin/sh\nexec \"$@\"\n")
+        (root / "fhs/usr/bin").mkdir(parents=True)
+        (root / "fhs/usr/bin/env").symlink_to(shutil.which("env"))
+        fhs.write_text(f"#!/bin/sh\nprintf '%s\\n' \"${{DISPLAY-unset}}\" >>{root / 'fhs-displays'}\n"
+                       f"PATH={root / 'fhs/usr/bin'}:$PATH exec \"$@\"\n")
         fhs.chmod(0o755)
         proton = root / "proton-tool"
         proton.mkdir()
@@ -591,7 +596,8 @@ class EngineSessionTests(unittest.TestCase):
             (artifact / "legacycompat" / name).write_text("MZ")
         # korrid's ready, read-only steam-runtime artifact. Its entry point
         # records the verb and the container's view, then runs the command
-        # after `--` (Proton, or the session's controller probe).
+        # after `--` (Proton, or the session's controller probe). As
+        # pressure-vessel does, it reads DISPLAY itself.
         runtime_artifact = root / "cache/steam-runtime/4.0.20261021.265997"
         runtime_artifact.mkdir(parents=True)
         (runtime_artifact / "VERSIONS.txt").write_text("runtime\n")
@@ -603,20 +609,22 @@ class EngineSessionTests(unittest.TestCase):
             "'here': os.path.dirname(os.path.abspath(sys.argv[0])), "
             "'ro': os.environ.get('PRESSURE_VESSEL_FILESYSTEMS_RO'), "
             "'locales': os.environ.get('PRESSURE_VESSEL_GENERATE_LOCALES'), "
-            "'libgl': os.environ.get('LIBGL_DRIVERS_PATH')}))\n"
-            "os.execvp(sys.executable, [sys.executable] + sys.argv[3:])\n")
+            "'libgl': os.environ.get('LIBGL_DRIVERS_PATH'), "
+            "'display': os.environ.get('DISPLAY')}))\n"
+            "os.execvp(sys.argv[3], sys.argv[3:])\n")
         (runtime_artifact / "_v2-entry-point").chmod(0o555)
         for path in (runtime_artifact / "VERSIONS.txt", runtime_artifact):
             path.chmod(0o555)
         self.addCleanup(runtime_artifact.chmod, 0o755)
         (proton / "proton").write_text(
-            "import json, os, sys, time\n"
+            f"#!{sys.executable}\nimport json, os, sys, time\n"
             f"open({str(root / 'game.json')!r}, 'w').write(json.dumps({{'argv': sys.argv[1:], 'cwd': os.getcwd(), "
             "'legacycompat': os.path.realpath(os.environ['STEAM_COMPAT_CLIENT_INSTALL_PATH'] + '/legacycompat'), "
             "'env': {k: os.environ.get(k) for k in ('SteamAppId', 'STEAM_COMPAT_DATA_PATH', 'Steam3Master', 'HOME', "
-            "'STEAM_COMPAT_TOOL_PATHS', 'SDL_JOYSTICK_HIDAPI_STEAMXBOX')}}))\n"
+            "'STEAM_COMPAT_TOOL_PATHS', 'SDL_JOYSTICK_HIDAPI_STEAMXBOX', 'DISPLAY')}}))\n"
             "time.sleep(0.5)\n"
             f"sys.exit({game_status})\n")
+        (proton / "proton").chmod(0o755)
         # The x-placeholder window: a stand-in that only records that it ran.
         placeholder = root / "x-placeholder.py"
         placeholder.write_text(f"open({str(root / 'placeholder-ran')!r}, 'w').write('x')\n")
@@ -757,6 +765,41 @@ class EngineSessionTests(unittest.TestCase):
                 result = self.run_session(prepare=stand_in, env_extra=env_extra)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(marker.exists(), expected)
+
+    def fhs_displays(self):
+        return (self.root / "fhs-displays").read_text().splitlines()
+
+    def test_the_sandboxes_read_display_n_and_the_game_gets_the_socket_path_back(self):
+        # asama, 2026-12-14: Korri's nested sandbox (Korri ADR 0124) gives
+        # DISPLAY=unix:/tmp/.X11-unix/X1. The FHS and pressure-vessel parse
+        # only :N; given the path they shared no X socket, and Hades never
+        # showed a window. Wine needs the path: Landlock denies :1's abstract
+        # socket and libxcb stops there.
+        result = self.run_session(env_extra={"DISPLAY": "unix:/tmp/.X11-unix/X1"})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(set(self.fhs_displays()), {":1"})
+        self.assertEqual(json.loads((self.root / "container.json").read_text())["display"], ":1")
+        game = json.loads((self.root / "game.json").read_text())
+        self.assertEqual(game["env"]["DISPLAY"], "unix:/tmp/.X11-unix/X1")
+
+    def test_a_linux_build_gets_the_socket_path_inside_the_fhs(self):
+        result = self.run_session(both=True, installed=(70301, 70303), files=("game.sh",),
+                                  env_extra={"DISPLAY": "unix:/tmp/.X11-unix/X12"})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.fhs_displays(), [":12"])
+        self.assertEqual(json.loads((self.root / "game.json").read_text())["display"],
+                         "unix:/tmp/.X11-unix/X12")
+
+    def test_any_other_display_passes_through_unchanged(self):
+        # A dedicated device's :0, gamescope's display, or no display at all.
+        for display in (":0", ":1.0", "unix:/tmp/other/X1", None):
+            with self.subTest(display=display):
+                result = self.run_session(env_extra={} if display is None else {"DISPLAY": display})
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(set(self.fhs_displays()), {display or "unset"})
+                self.assertEqual(json.loads((self.root / "container.json").read_text())["display"], display)
+                game = json.loads((self.root / "game.json").read_text())
+                self.assertEqual(game["env"]["DISPLAY"], display)
 
     def test_an_older_runtime_copy_is_replaced_and_a_ready_one_reused(self):
         def older(root, game_dir):
