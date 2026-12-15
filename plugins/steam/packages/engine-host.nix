@@ -29,6 +29,10 @@ let
     path = mapRoot + "/${pkgs.stdenv.hostPlatform.system}";
     filter = path: _: baseNameOf path == "engine.map";
   };
+  # True when the map is the empty public one (`status missing`): the host
+  # then refuses every engine launch with engine_map_missing.
+  publicMap =
+    builtins.match "(.*\n)?status missing(\n.*)?" (builtins.readFile "${map}/engine.map") != null;
 in
 pkgs.rustPlatform.buildRustPackage {
   pname = "korri-steam-host";
@@ -41,4 +45,5 @@ pkgs.rustPlatform.buildRustPackage {
   doCheck = false;
   strictDeps = true;
   meta.mainProgram = "korri-steam-host";
+  passthru = { inherit publicMap; };
 }

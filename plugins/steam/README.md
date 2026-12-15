@@ -195,6 +195,11 @@ maps are made privately on aka and are in no repository; a real build passes
 them with `--override-input steam-engine-map path:<folder>`. At start the host compares
 the engine file's sha256 with the map's and reports `engine_mismatch` on a
 difference, before it loads the engine.
+A program built from the public map holds
+`nix-support/korri-plugin-dev-refuse`, and `korri-plugin-dev` refuses to
+install it on a device. Pass the map to it the same way:
+`korri-plugin-dev plugins/steam --install @korri --host <device> --override-input steam-engine-map path:<folder>`.
+Keep the folder outside the checkout and delete it after the build.
 
 The person's folder is `<account root>/steam-engine`: `steam/` is the Steam
 root the engine writes (its own `config/config.vdf` and `local.vdf`), `home/`
