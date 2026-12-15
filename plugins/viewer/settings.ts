@@ -166,7 +166,7 @@ const rules: Record<string, Rule> = {
     schema: {
       ...integer(1),
       description:
-        "Unset: twice Moonlight's native bitrate for the resolved size and fps (60 when unset). The RG35XX SP cedrus encoder looked soft at 3 Mbit/s, 640x480 (2026-10-25).",
+        "Unset: twice Moonlight's native bitrate for the resolved size and fps (60 when unset), at most 40 Mbit/s but never below the native bitrate. The RG35XX SP cedrus encoder looked soft at 3 Mbit/s, 640x480 (2026-10-25). 80 Mbit/s lost about 40% of its packets to a phone on 5 GHz Wi-Fi (asama, 2026-12-14).",
     },
     args: flag("bitrate"),
   },
@@ -227,6 +227,9 @@ export function validateSettings(input: SettingsValidateInput): {
   resolutionPair(settings, diagnostics)
   return { valid: diagnostics.length === 0, diagnostics: diagnostics.map(diagnostic => ({ ...diagnostic, path: ["plugin", ...diagnostic.path] })) }
 }
+// The doubling stops here. Sunshine's Vulkan encoder fills every frame to the
+// bitrate, so a 2688x1215 phone asked for 80 Mbit/s on Wi-Fi all the time.
+const doubledCapKbps = 40_000
 // config.c at the pinned revision: pixel bands and kbps per 30 fps.
 // Twice the native default: cedrus looked soft at 640x480, 2026-10-25.
 function defaultBitrate(settings: Map<string, SettingValue>): number {
@@ -248,7 +251,8 @@ function defaultBitrate(settings: Map<string, SettingValue>): number {
             : pixels <= 2560 * 1600
               ? 20000
               : 40000
-  return 2 * Math.trunc(base * ((typeof fps === "number" ? fps : 60) / 30))
+  const native = Math.trunc(base * ((typeof fps === "number" ? fps : 60) / 30))
+  return Math.max(native, Math.min(2 * native, doubledCapKbps))
 }
 export function renderSettings(input: SettingsRenderInput): { args: string[] } {
   checkId(input.id)

@@ -167,13 +167,27 @@ describe("Korri viewer nested settings", () => {
       [1920, 1200, 20000],
       [1921, 1200, 40000],
       [2560, 1600, 40000],
-      [2561, 1600, 80000],
+      [2561, 1600, 40000],
     ]) {
       const args = render({ video: { resolution: { width, height }, fps: 30 } })
       expect(args[args.indexOf("-bitrate") + 1]).toBe(String(bitrate))
     }
     const args = render({ video: { fps: 59 } }, { width: 640, height: 360 })
     expect(args[args.indexOf("-bitrate") + 1]).toBe("3932")
+  })
+  test("caps the doubling at 40 Mbit/s but never goes below the native bitrate", () => {
+    for (const [width, height, fps, bitrate] of [
+      [2688, 1215, 60, 40000],
+      [1920, 1080, 60, 40000],
+      [1920, 1080, 120, 40000],
+      [1280, 720, 60, 20000],
+      [3840, 2160, 60, 80000],
+    ]) {
+      const args = render({ video: { resolution: { width, height }, fps } })
+      expect(args[args.indexOf("-bitrate") + 1]).toBe(String(bitrate))
+    }
+    const phone = render({}, { width: 2688, height: 1215 })
+    expect(phone[phone.indexOf("-bitrate") + 1]).toBe("40000")
   })
   test("uses explicit settings before display facts and leaves an explicit bitrate unchanged", () => {
     const args = render(
