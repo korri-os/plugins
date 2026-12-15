@@ -656,6 +656,27 @@ describe("candidates", () => {
     expect(idsOf(call(POKEMON, pokemonArt({ poster: harmless })), "poster")).toHaveLength(5)
   })
 
+  test("sends an asset URL without its empty query, and drops one with a query or fragment", () => {
+    // Observed 2026-12-14: 13 of Super Mario Bros. Wonder's 38 heroes end in
+    // `.png?`. korrid refuses any candidate URL with a query and fails the lookup.
+    const all = call(POKEMON, pokemonArt())
+    const url = (output: unknown, id: string) =>
+      candidatesOf(output).find(candidate => candidate.source.id === id)?.source.url
+    const plain = url(all, "169090")
+    const empty = editedAsset(pokemonPosters, 169090, { url: `${plain}?` })
+    const withEmpty = call(POKEMON, pokemonArt({ poster: empty }))
+    expect(idsOf(withEmpty, "poster")).toEqual(idsOf(all, "poster"))
+    expect(url(withEmpty, "169090")).toBe(plain)
+    for (const suffix of ["?v=1", "#x", "?#"]) {
+      const poster = editedAsset(pokemonPosters, 169090, { url: `${plain}${suffix}` })
+      const output = call(POKEMON, pokemonArt({ poster }))
+      expect(idsOf(output, "poster")).toEqual(idsOf(all, "poster").filter(id => id !== "169090"))
+    }
+    for (const candidate of candidatesOf(withEmpty)) {
+      expect(candidate.source.url).not.toMatch(/[?#]/)
+    }
+  })
+
   test("never sends a Chinese logo while English ones exist: Wario Land 4", () => {
     // Observed: 7 logos. The largest is Chinese (86319, 2640x790); three
     // English official logos come first in the API's order. A surface shows

@@ -344,16 +344,28 @@ function isSafe(asset: Record<string, unknown>): boolean {
   return !tags.some(tag => typeof tag === "string" && UNSAFE.includes(tag.toLowerCase()))
 }
 
+// korrid refuses a candidate whose URL has a query or a fragment, even an
+// empty one, and then fails the whole lookup (Core ADR 0091). SteamGridDB
+// sends some asset URLs with an empty query: 13 of the 38 heroes of Super
+// Mario Bros. Wonder end in `.png?` (2026-12-14). The CDN serves the same
+// bytes without the `?`, so an empty query goes. An asset whose URL keeps a
+// query or a fragment is dropped.
+function assetUrl(url: string): string | undefined {
+  const bare = url.endsWith("?") ? url.slice(0, -1) : url
+  return bare === "" || bare.includes("?") || bare.includes("#") ? undefined : bare
+}
+
 function artAssets(response: PluginHttpResponse, name: ListName): ArtAsset[] {
   return dataList(response, `${name} list`).flatMap(entry => {
     if (!isRecord(entry) || !isId(entry.id) || typeof entry.url !== "string" || entry.url === "") {
       throw new Error(`SteamGridDB ${name} list returned an unexpected asset`)
     }
-    if (!isSafe(entry)) return []
+    const url = assetUrl(entry.url)
+    if (url === undefined || !isSafe(entry)) return []
     return [
       {
         id: entry.id,
-        url: entry.url,
+        url,
         width: entry.width,
         height: entry.height,
         style: typeof entry.style === "string" ? entry.style : undefined,

@@ -141,6 +141,12 @@ the bytes.
   `epilepsy` out. The plugin also drops an asset whose `nsfw`, `humor` or
   `epilepsy` flag is anything but `false` or absent, and an asset whose
   `tags` list names one of them (main's `safe_grid_tags`).
+- **URL:** korrid refuses a candidate whose URL has a query or a fragment,
+  even an empty one, and then fails the whole lookup. SteamGridDB sends
+  some asset URLs with an empty query (`…/hero/<hash>.png?`: 13 of the 38
+  heroes of Super Mario Bros. Wonder on 2026-12-14). The plugin removes an
+  empty `?`; the CDN serves the same bytes without it. It drops an asset
+  whose URL keeps a query or a fragment.
 - **Tile styles:** main's `choose_grid` keeps a tile only when its style is
   `alternate`, `blurred`, `material`, `white` or `black`, or it has none.
   This is ported as it is. It means a `no_logo` tile, which the request asks
