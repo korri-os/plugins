@@ -124,4 +124,45 @@ int main(int argc, char **argv) {
   assert(answer->find("CERTIFICATE") == std::string::npos);
 
   std::cout << "korrid's resize request: parsing, refusals and answers passed\n";
+
+  // Patch 0047: korrid's bitrate change, on the same socket and checks.
+  auto bitrate_frame = [](const std::string &host, const std::string &certificate, const std::string &kbps) {
+    return "{\"operation\":\"bitrate\",\"hostUuid\":" + kc::json_quote(host) + ",\"certificate\":" +
+           kc::json_quote(certificate) + ",\"bitrateKbps\":" + kbps + "}";
+  };
+  auto bitrate_refusal = [](const std::string &frame) {
+    try {
+      (void) kc::parse_bitrate_request(frame, "sunshine-host");
+    } catch (const kc::protocol_error &error) {
+      return error.code();
+    }
+    return std::string {};
+  };
+  const auto change = bitrate_frame("sunshine-host", client_one, "40000");
+  const auto wanted = kc::parse_bitrate_request(change, "sunshine-host");
+  assert(wanted && wanted->fingerprint == one && wanted->kbps == 40000);
+  // A resize is no bitrate change, and a bitrate change is no resize.
+  assert(!kc::parse_bitrate_request(frame, "sunshine-host"));
+  assert(!kc::parse_resize_request(change, "sunshine-host"));
+  for (const auto &kbps : std::vector<std::string> {"-1", "1.5", "\"40000\"", "4294967296", "null"}) {
+    assert(bitrate_refusal(bitrate_frame("sunshine-host", client_one, kbps)) == "InvalidFrame");
+  }
+  assert(bitrate_refusal(change.substr(0, change.size() - 1) + ",\"extra\":1}") == "InvalidFrame");
+  assert(bitrate_refusal(bitrate_frame("another-host", client_one, "40000")) == "HostMismatch");
+  assert(bitrate_refusal(bitrate_frame("sunshine-host", "not a certificate", "40000")) == "InvalidCertificate");
+  const auto encoded = nlohmann::json::parse(kc::bitrate_response({rr::status::applied, rr::reason::none, 31308}));
+  assert(encoded == nlohmann::json({{"status", "ok"}, {"encoderKbps", 31308}}));
+  const auto busy = nlohmann::json::parse(kc::bitrate_response({rr::status::failed, rr::reason::conflict, 63308}));
+  assert(busy == nlohmann::json({{"status", "error"}, {"code", "Conflict"}}));
+  std::vector<std::pair<std::string, std::uint32_t>> changes;
+  auto change_bitrate = [&](const std::string &fingerprint, std::uint32_t kbps) {
+    changes.emplace_back(fingerprint, kbps);
+    return rr::bitrate_result {rr::status::applied, rr::reason::none, 31308};
+  };
+  const auto changed = kc::handle_bitrate_request(change, "sunshine-host", change_bitrate);
+  assert(changed && nlohmann::json::parse(*changed)["encoderKbps"] == 31308);
+  assert(changes.size() == 1 && changes[0].first == one && changes[0].second == 40000);
+  assert(!kc::handle_bitrate_request(frame, "sunshine-host", change_bitrate));
+  assert(changes.size() == 1);
+  std::cout << "korrid's bitrate request: parsing, refusals and answers passed\n";
 }

@@ -52,7 +52,7 @@ rec {
   v4l2m2mPatchSetSha256 = "4aeb0e1fcd2602fca166659fcff9ad74c37abb6d27797ba4eda0c2ef0b7cdf2e";
   reviewedNvencApiMajor = 13;
   reviewedNvencApiMinor = 1;
-  patchSetSha256 = "9aefa180d20db5ca8b7f53c353e392e2514653744449dfa6bd03d8c7270e2256";
+  patchSetSha256 = "f8e13ffde6e36ce5c1fd440b8f4434245580196654b49f30e62bf78e546ba86d";
   patches = [
     {
       name = "0015-add-korri-input-seat-event-mirror.patch";
@@ -108,6 +108,11 @@ rec {
       name = "0046-resize-a-stream-for-korrid.patch";
       path = ./patches/0046-resize-a-stream-for-korrid.patch;
       sha256 = "dd1f4344a8db70cf0a104ff82d429101c494108ff2ada4dc3a88cc28f23c152d";
+    }
+    {
+      name = "0047-change-a-stream-bitrate-for-korrid.patch";
+      path = ./patches/0047-change-a-stream-bitrate-for-korrid.patch;
+      sha256 = "b4dba3d4b9dc9e8a4038ab3595effa6f11d266e3a83801be3e9a76fd8935b75d";
     }
   ];
 
@@ -248,5 +253,5 @@ rec {
 
   # Ordered digest of 11 base patches ++ 14 rkmppPatches. Bump after reviewing the
   # complete base-plus-RKMPP patch order.
-  rkmppPatchSetSha256 = "47b4f72dca6a3b8b53c455b1513290a5573ace3a6ba8986ee597e3e58db22e55";
+  rkmppPatchSetSha256 = "149a4124e55fd93df56b3c4d954e5d18c454fd4fd29f7fb4b15777e78d73fac1";
 }

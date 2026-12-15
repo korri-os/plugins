@@ -110,6 +110,70 @@ void local_resize() {
   assert(!state.finish(*work, true, [] { assert(false); }));
   assert(state.resize({720, 1280}, long_wait).why == reason::stream_ended);
 }
+
+std::future<bitrate_result> ask_bitrate(channel &state, std::uint32_t kbps, std::chrono::milliseconds wait) {
+  return std::async(std::launch::async, [&state, kbps, wait] { return state.change_bitrate(kbps, wait); });
+}
+
+// Patch 0047: korrid changes the bitrate through the resize's path.
+void local_bitrate() {
+  const auto long_wait = std::chrono::milliseconds(3000);
+  // Sunshine's own launch arithmetic, rtsp.cpp: 80,000 configured Kbps with
+  // 20 % FEC and stereo audio (96 Kbps per channel) encode at 63,308 Kbps.
+  static_assert(encoder_bitrate(80000, 20, 192) == 63308);
+  static_assert(encoder_bitrate(40000, 20, 192) == 31308);
+  // FEC above 80 % is not taken off; small bitrates lose at most a fifth and a tenth.
+  static_assert(encoder_bitrate(10000, 100, 0) == 9500);
+  static_assert(encoder_bitrate(1000, 20, 512) == 576);
+
+  channel state({1280, 720}, 63308, 60);
+  state.link_overhead(20, 192);
+  state.supported(true);
+  assert(state.encoder_kbps() == 63308);
+
+  // The same bitrate as now changes nothing and rebuilds no encoder.
+  auto same = state.change_bitrate(80000, long_wait);
+  assert(same.outcome == status::applied && same.encoder_kbps == 63308);
+  assert(!state.take());
+
+  // Applied: the encoder takes the converted bitrate; the size stays.
+  auto lower = ask_bitrate(state, 40000, long_wait);
+  auto work = await_work(state);
+  assert(work && work->local && work->request.operation == video_bitrate);
+  assert(work->bitrate == 31308 && work->request.target == (size {1280, 720}));
+  assert(state.finish(*work, true, [] {}));
+  auto result = lower.get();
+  assert(result.outcome == status::applied && result.encoder_kbps == 31308);
+  assert(state.encoder_kbps() == 31308);
+  assert(!state.reply());  // nothing goes to the stream's client
+
+  // A resize after it keeps the new bitrate, and the bitrate change kept the size.
+  auto resized = ask(state, {720, 1280}, long_wait);
+  work = await_work(state);
+  assert(work && work->request.operation == resolution);
+  assert(state.finish(*work, true, [] {}));
+  assert(resized.get().current == (size {720, 1280}));
+  assert(state.encoder_kbps() == 31308);
+
+  // Refused before the encoder: bounds, then a failed encoder.
+  for (std::uint32_t bad : {0u, 499u, 1000001u}) {
+    result = state.change_bitrate(bad, long_wait);
+    assert(result.outcome == status::failed && result.why == reason::invalid_bounds);
+    assert(result.encoder_kbps == 31308);
+  }
+  auto failing = ask_bitrate(state, 20000, long_wait);
+  work = await_work(state);
+  assert(work && state.finish(*work, false, [] { assert(false); }) == false);
+  result = failing.get();
+  assert(result.why == reason::apply_failed && result.encoder_kbps == 31308);
+
+  // An encoder without live changes, and a stream that ended.
+  state.supported(false);
+  assert(state.change_bitrate(20000, long_wait).why == reason::unsupported_encoder);
+  state.supported(true);
+  state.close();
+  assert(state.change_bitrate(20000, long_wait).why == reason::stream_ended);
+}
 }  // namespace
 
 int main() {
@@ -199,6 +263,8 @@ int main() {
   assert(state.submit(resize, channel::clock::now()).empty());
   assert(!state.take());
   local_resize();
+  local_bitrate();
   std::cout << "runtime-resolution admission, commit, refusal, deadline and teardown passed\n";
   std::cout << "korrid's local resize: answer, refusal, withdrawal, deferral and teardown passed\n";
+  std::cout << "korrid's bitrate change: conversion, answer, refusal and teardown passed\n";
 }

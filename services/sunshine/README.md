@@ -165,6 +165,32 @@ deferral and teardown). Evidence: Korri `clients/android-app/proof/android-app-4
 Remove the patch when korrid no longer asks for a stream size, or when an
 upstream Sunshine offers an equivalent local control.
 
+### Korrid's bitrate change (patch 0047)
+
+Patch `0047-change-a-stream-bitrate-for-korrid.patch` lets the holder's korrid
+change a running stream's bitrate (Korri ADR 0125: each stream's bitrate
+follows its path). It is Korri-only and experimental.
+
+- **The request.** `{"operation":"bitrate","hostUuid":UUID,"certificate":PEM,
+  "bitrateKbps":N}` on patch `0020`'s socket, with patch `0046`'s checks and
+  stream match. `N` is the bitrate a client asks for at launch
+  (`x-ml-video.configuredBitrateKbps`), from 500 to 1,000,000 Kbps.
+- **The conversion.** Sunshine converts `N` as `rtsp.cpp` converts a launch's
+  bitrate: FEC, then audio, then 500 Kbps of overhead. The channel keeps the
+  stream's FEC percentage and audio rate for it (`link_overhead`).
+- **The encoder.** The change takes patch `0044`'s channel and encoder path:
+  the encoder thread builds a second encoder at the new bitrate, keeps the
+  old one until the new one has an IDR, and swaps them. The stream gets one
+  keyframe; its size does not change. Only `vulkan` and `vaapi` take it, as
+  with a resize. A bitrate equal to the encoder's own is answered at once.
+- **The answer.** `{"status":"ok","encoderKbps":K}` with the encoder's
+  bitrate, or patch `0046`'s error codes.
+
+Checks: `sunshine-korri-stream-resize` also parses and answers the bitrate
+request; `sunshine-runtime-resolution` checks the conversion, the answer, the
+refusals and the teardown in the channel. Remove the patch when korrid no
+longer changes a stream's bitrate.
+
 The channel check (`sunshine-runtime-resolution`) covers admission,
 deferred capture, deadlines and shutdown, and reads the host's answers on
 the wire. Its wire half, which linked Korri's Artemis copy of the client

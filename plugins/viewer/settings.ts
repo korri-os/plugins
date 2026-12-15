@@ -166,7 +166,7 @@ const rules: Record<string, Rule> = {
     schema: {
       ...integer(1),
       description:
-        "Unset: twice Moonlight's native bitrate for the resolved size and fps (60 when unset). The RG35XX SP cedrus encoder looked soft at 3 Mbit/s, 640x480 (2026-10-25).",
+        "The most a stream may use. Unset: twice Moonlight's native bitrate for the resolved size and fps (60 when unset). The RG35XX SP cedrus encoder looked soft at 3 Mbit/s, 640x480 (2026-10-25). Through korrid's tunnel the stream starts below what the path carried and rises toward this bitrate while the path stays clean (Korri ADR 0125).",
     },
     args: flag("bitrate"),
   },

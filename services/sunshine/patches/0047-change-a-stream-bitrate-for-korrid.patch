@@ -1,0 +1,340 @@
+Let korrid change the bitrate of one running stream (korri ADR 0125).
+The certificate-control socket of patch 0020 takes a "bitrate" request with
+the bitrate a client would configure at launch. Sunshine converts it as
+rtsp.cpp converts a launch's (FEC, audio, overhead), finds the running
+session whose client certificate has the request's fingerprint, and gives the
+change to patch 0044's channel. The encoder thread rebuilds the encoder at
+the new bitrate as it does for a resize, and swaps it in at its first IDR.
+The answer goes back to korrid, never to the stream's client.
+
+diff --git a/src/korri_certificate_control.cpp b/src/korri_certificate_control.cpp
+index 5f29bb08..c32b79b5 100644
+--- a/src/korri_certificate_control.cpp
++++ b/src/korri_certificate_control.cpp
+@@ -442,6 +442,63 @@ namespace korri_certificate_control {
+     }
+   }
+ 
++  std::optional<bitrate_request> parse_bitrate_request(
++      const std::string &frame,
++      const std::string_view expected_host_uuid) {
++    if (frame.empty() || frame.size() > max_frame_bytes || frame.find('\0') != std::string::npos) {
++      return std::nullopt;
++    }
++    const auto document = nlohmann::json::parse(frame, nullptr, false);
++    if (document.is_discarded() || !document.is_object()) {
++      return std::nullopt;
++    }
++    const auto operation_name = document.find("operation");
++    if (operation_name == document.end() || !operation_name->is_string() ||
++        operation_name->get_ref<const std::string &>() != "bitrate") {
++      return std::nullopt;
++    }
++    const auto host = document.find("hostUuid");
++    const auto certificate = document.find("certificate");
++    const auto kbps = document.find("bitrateKbps");
++    if (document.size() != 4 || host == document.end() || !host->is_string() ||
++        certificate == document.end() || !certificate->is_string() ||
++        kbps == document.end() || !kbps->is_number_unsigned() ||
++        kbps->get<std::uint64_t>() > std::numeric_limits<std::uint32_t>::max()) {
++      throw protocol_error("InvalidFrame", "bitrate request has an invalid shape");
++    }
++    if (host->get_ref<const std::string &>() != expected_host_uuid) {
++      throw protocol_error("HostMismatch", "requested host identity does not match this Sunshine instance");
++    }
++    return bitrate_request {
++        validate_single_certificate(certificate->get<std::string>()).fingerprint,
++        static_cast<std::uint32_t>(kbps->get<std::uint64_t>()),
++    };
++  }
++
++  std::string bitrate_response(const korri::runtime_resolution::bitrate_result &result) {
++    using korri::runtime_resolution::reason;
++    if (result.outcome == korri::runtime_resolution::status::applied) {
++      auto response = nlohmann::json::object();
++      response["status"] = "ok";
++      response["encoderKbps"] = result.encoder_kbps;
++      return response.dump();
++    }
++    switch (result.why) {
++      case reason::invalid_bounds:
++        return error_response("InvalidBounds");
++      case reason::unsupported_encoder:
++        return error_response("UnsupportedEncoder");
++      case reason::apply_failed:
++        return error_response("ApplyFailed");
++      case reason::conflict:
++        return error_response("Conflict");
++      case reason::stream_ended:
++        return error_response("StreamEnded");
++      default:
++        return error_response("InternalError");
++    }
++  }
++
+   std::string build_state_document(
+       const std::string_view existing_document,
+       const std::string_view unique_id,
+diff --git a/src/korri_certificate_control.h b/src/korri_certificate_control.h
+index e198b196..0aa30c0c 100644
+--- a/src/korri_certificate_control.h
++++ b/src/korri_certificate_control.h
+@@ -209,6 +209,40 @@ namespace korri_certificate_control {
+     }
+   }
+ 
++  // Patch 0047: change the bitrate of the stream whose client certificate
++  // matches. The request has patch 0020's mutation fields and bitrateKbps:
++  // the bitrate a client would configure at launch.
++  struct bitrate_request {
++    std::string fingerprint;
++    std::uint32_t kbps;
++  };
++
++  // nullopt: the frame does not ask for a bitrate change.
++  std::optional<bitrate_request> parse_bitrate_request(
++      const std::string &frame,
++      std::string_view expected_host_uuid);
++  // Applied: the encoder's bitrate. Otherwise patch 0044's reason as the code.
++  std::string bitrate_response(const korri::runtime_resolution::bitrate_result &result);
++
++  template<typename Change>
++  std::optional<std::string> handle_bitrate_request(
++      const std::string &frame,
++      const std::string_view expected_host_uuid,
++      Change &&change) {
++    try {
++      const auto parsed = parse_bitrate_request(frame, expected_host_uuid);
++      if (!parsed) {
++        return std::nullopt;
++      }
++      return bitrate_response(
++          std::invoke(std::forward<Change>(change), parsed->fingerprint, parsed->kbps));
++    } catch (const protocol_error &error) {
++      return error_response(error.code());
++    } catch (const std::exception &) {
++      return error_response("InternalError");
++    }
++  }
++
+   std::string build_state_document(
+       std::string_view existing_document,
+       std::string_view unique_id,
+diff --git a/src/nvhttp.cpp b/src/nvhttp.cpp
+index d85818f5..9b32c828 100644
+--- a/src/nvhttp.cpp
++++ b/src/nvhttp.cpp
+@@ -537,6 +537,35 @@ namespace nvhttp {
+     return result;
+   }
+ 
++  /**
++   * @brief Korri patch 0047: change the bitrate of the one running stream of a client certificate.
++   *
++   * @param fingerprint SHA-256 fingerprint of the client certificate (patch 0020).
++   * @param kbps The bitrate a client would configure at launch.
++   * @return The encoder's answer, or a refusal when that client has no running stream or more than one.
++   */
++  korri::runtime_resolution::bitrate_result bitrate_korri_stream(
++    const std::string &fingerprint,
++    const std::uint32_t kbps
++  ) {
++    namespace rr = korri::runtime_resolution;
++    const auto channels = rtsp_stream::runtime_resolution_channels([&](const std::string &certificate) {
++      try {
++        return korri_certificate_control::validate_single_certificate(certificate).fingerprint == fingerprint;
++      } catch (const std::exception &) {
++        return false;
++      }
++    });
++    if (channels.size() != 1) {
++      return {rr::status::failed, channels.empty() ? rr::reason::stream_ended : rr::reason::conflict, 0};
++    }
++    const auto result = channels.front()->change_bitrate(kbps, rr::channel::lifetime + 500ms);
++    BOOST_LOG(info) << "Korri certificate control: bitrate "sv << kbps << " Kbps, encoder "sv << result.encoder_kbps
++                    << (result.outcome == rr::status::applied ? " Kbps applied"sv : " Kbps refused, reason "sv)
++                    << (result.outcome == rr::status::applied ? ""s : std::to_string(static_cast<int>(result.why)));
++    return result;
++  }
++
+   std::string handle_korri_certificate_request(const std::string &frame) {
+     if (client_state_integrity_failed.load()) {
+       return korri_certificate_control::error_response("StateIntegrityFailed");
+@@ -544,6 +573,9 @@ namespace nvhttp {
+     if (auto resized = korri_certificate_control::handle_resize_request(frame, http::unique_id, resize_korri_stream)) {
+       return *resized;
+     }
++    if (auto changed = korri_certificate_control::handle_bitrate_request(frame, http::unique_id, bitrate_korri_stream)) {
++      return *changed;
++    }
+     return korri_certificate_control::handle_serialized_request(
+         frame,
+         http::unique_id,
+diff --git a/src/runtime-resolution-channel.h b/src/runtime-resolution-channel.h
+index df20ee0b..3bb60afe 100644
+--- a/src/runtime-resolution-channel.h
++++ b/src/runtime-resolution-channel.h
+@@ -19,6 +19,29 @@ struct local_result {
+   size current;
+ };
+ 
++// The outcome of a bitrate change that korrid asked for (patch 0047): the
++// encoder's bitrate in Kbps after it, changed or not.
++struct bitrate_result {
++  status outcome;
++  reason why;
++  std::uint32_t encoder_kbps;
++};
++
++// Patch 0047: the encoder bitrate for a bitrate that Moonlight would send as
++// x-ml-video.configuredBitrateKbps. It repeats Sunshine's own launch
++// arithmetic in rtsp.cpp (cmd_announce), so a change and a launch with the
++// same bitrate give the encoder the same rate: FEC, then audio, then 500 Kbps
++// for packet overhead and control data.
++constexpr std::uint32_t encoder_bitrate(std::uint32_t configured, int fec_percentage, int audio_kbps) {
++  std::int64_t kbps = configured;
++  if (fec_percentage <= 80) {
++    kbps /= 100.f / (100 - fec_percentage);
++  }
++  kbps -= std::min(static_cast<std::int64_t>(audio_kbps), kbps / 5);
++  kbps -= std::min(static_cast<std::int64_t>(500), kbps / 10);
++  return static_cast<std::uint32_t>(kbps);
++}
++
+ // One instance per authenticated stream. Only the encoder thread takes work.
+ // The control thread never changes encoder resources or writes config fields.
+ class channel {
+@@ -32,6 +55,8 @@ class channel {
+     clock::time_point deadline;
+     std::uint64_t sequence = 0;
+     bool local = false;
++    // Patch 0047: the encoder bitrate of a video_bitrate request, in Kbps.
++    std::uint32_t bitrate = 0;
+   };
+   channel(size launch, std::uint32_t bitrate, std::uint32_t fps)
+       : launch_(launch), current_(launch), bitrate_(bitrate), fps_(fps) {}
+@@ -102,6 +127,43 @@ class channel {
+     if (local_ && local_->first == mine) return local_->second;
+     return refuse(reason::stream_ended);
+   }
++  // Patch 0047: the FEC percentage and the audio adjustment of this stream,
++  // so change_bitrate converts as the launch did. Unset, it converts nothing
++  // but the 500 Kbps of packet overhead.
++  void link_overhead(int fec_percentage, int audio_kbps) {
++    std::lock_guard guard(mutex_);
++    fec_percentage_ = fec_percentage;
++    audio_kbps_ = audio_kbps;
++  }
++  // Patch 0047: korrid changes the stream's bitrate as it changes its size
++  // (resize): the same admission, encoder path, deadline and withdrawal.
++  // `configured_kbps` is the bitrate a client would ask for at launch. The
++  // encoder is rebuilt, so the stream gets one keyframe.
++  bitrate_result change_bitrate(std::uint32_t configured_kbps, clock::duration wait) {
++    std::unique_lock guard(mutex_);
++    auto refuse = [&](reason why) { return bitrate_result {status::failed, why, bitrate_}; };
++    if (closed_) return refuse(reason::stream_ended);
++    if (configured_kbps < 500 || configured_kbps > 1000000) return refuse(reason::invalid_bounds);
++    if (supported_.has_value() && !*supported_) return refuse(reason::unsupported_encoder);
++    if (pending_ || !replies_.empty()) return refuse(reason::conflict);
++    auto target = encoder_bitrate(configured_kbps, fec_percentage_, audio_kbps_);
++    if (target == bitrate_) return {status::applied, reason::none, bitrate_};
++    auto mine = ++sequence_;
++    pending_ = work {{0, video_bitrate, current_, reason::none}, clock::now() + lifetime, mine, true, target};
++    taken_ = false;
++    local_.reset();
++    auto answered = [&] { return closed_ || (local_ && local_->first == mine); };
++    if (!local_done_.wait_for(guard, wait, answered)) {
++      if (pending_ && pending_->sequence == mine) pending_.reset();
++      return refuse(reason::apply_failed);
++    }
++    if (local_ && local_->first == mine) return {local_->second.outcome, local_->second.why, bitrate_};
++    return refuse(reason::stream_ended);
++  }
++  std::uint32_t encoder_kbps() {
++    std::lock_guard guard(mutex_);
++    return bitrate_;
++  }
+   std::optional<work> take() {
+     std::lock_guard guard(mutex_);
+     if (closed_ || !supported_.value_or(false) || !pending_ || taken_) return std::nullopt;
+@@ -128,7 +190,11 @@ class channel {
+     success = success && clock::now() < work.deadline;
+     if (success) {
+       commit();
+-      current_ = work.request.target;
++      if (work.request.operation == video_bitrate) {
++        bitrate_ = work.bitrate;
++      } else {
++        current_ = work.request.target;
++      }
+     }
+     answer(work.sequence, work.local, work.request.id, success ? status::applied : status::failed,
+            success ? reason::none : reason::apply_failed);
+@@ -166,6 +232,7 @@ class channel {
+   std::condition_variable local_done_;
+   size launch_, current_;
+   std::uint32_t bitrate_, fps_, last_id_ = 0;
++  int fec_percentage_ = 100, audio_kbps_ = 0;
+   std::uint64_t sequence_ = 0;
+   std::optional<bool> supported_;
+   std::optional<std::uint32_t> query_id_;
+diff --git a/src/runtime-resolution-wire.h b/src/runtime-resolution-wire.h
+index cc2cd608..c7c4af7e 100644
+--- a/src/runtime-resolution-wire.h
++++ b/src/runtime-resolution-wire.h
+@@ -14,6 +14,9 @@ constexpr std::uint16_t request_packet = 0x5504;
+ constexpr std::uint16_t ack_packet = 0x5505;
+ constexpr std::uint16_t query = 0;
+ constexpr std::uint16_t resolution = 3;
++// Patch 0047: korrid's bitrate change. It has no client wire: decode still
++// refuses this operation from a client.
++constexpr std::uint16_t video_bitrate = 1;
+ constexpr std::uint32_t resolution_bit = 1u << resolution;
+ 
+ enum class status : std::uint16_t { applied = 0, failed = 1, invalid = 2 };
+diff --git a/src/stream.cpp b/src/stream.cpp
+index ebe6cdf9..423f4674 100644
+--- a/src/stream.cpp
++++ b/src/stream.cpp
+@@ -2369,6 +2369,10 @@ namespace stream {
+       session->runtime_resolution = std::make_shared<korri::runtime_resolution::channel>(
+         korri::runtime_resolution::size {static_cast<std::uint32_t>(mode.width), static_cast<std::uint32_t>(mode.height)},
+         mode.bitrate, mode.framerate);
++      // Patch 0047: a bitrate change converts as rtsp.cpp converted the launch's.
++      session->runtime_resolution->link_overhead(
++        config::stream.fec_percentage,
++        (session->config.audio.flags[audio::config_t::HIGH_QUALITY] ? 256 : 96) * session->config.audio.channels);
+       session->runtime_channel = mail->event<std::shared_ptr<korri::runtime_resolution::channel>>(
+         korri::runtime_resolution::channel_name);
+       session->runtime_channel->raise(session->runtime_resolution);
+diff --git a/src/video.cpp b/src/video.cpp
+index 6c1fe2be..a3b361c1 100644
+--- a/src/video.cpp
++++ b/src/video.cpp
+@@ -2499,8 +2499,13 @@ namespace video {
+         if (auto work = runtime->take()) {
+           bool prepared = false;
+           auto updated = config;
+-          updated.width = work->request.target.width;
+-          updated.height = work->request.target.height;
++          const bool bitrate_change = work->request.operation == korri::runtime_resolution::video_bitrate;
++          if (bitrate_change) {
++            updated.bitrate = static_cast<int>(work->bitrate);
++          } else {
++            updated.width = work->request.target.width;
++            updated.height = work->request.target.height;
++          }
+           std::unique_ptr<encode_session_t> candidate;
+           auto candidate_mail = std::make_shared<safe::mail_raw_t>();
+           auto candidate_packets = candidate_mail->queue<packet_t>(mail::video_packets);
+@@ -2540,7 +2545,9 @@ namespace video {
+               for (auto &packet : first_frame) packets->raise(std::move(packet));
+               mail->event<input::touch_port_t>(mail::touch_port)->raise(make_port(disp.get(), config));
+             });
+-          if (committed) {
++          if (committed && bitrate_change) {
++            BOOST_LOG(info) << "Runtime bitrate applied: " << config.bitrate << " Kbps";
++          } else if (committed) {
+             BOOST_LOG(info) << "Runtime resolution applied: " << config.width << 'x' << config.height;
+           }
+         }
