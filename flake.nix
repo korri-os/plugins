@@ -2,7 +2,13 @@
   description = "Korri plugin packages and release preparation";
 
   inputs = {
-    korri.url = "github:korri-os/korri/e3c56e97a201236ef5e578c2b96d2c84e3138ef7";
+    # Core's own `plugins` input (its image folders) follows this flake, so
+    # the korri <-> plugins pins do not nest older revisions of each other
+    # in every consumer's lock.
+    korri = {
+      url = "github:korri-os/korri/e3c56e97a201236ef5e578c2b96d2c84e3138ef7";
+      inputs.plugins.follows = "";
+    };
     nixpkgs-eden.url = "github:NixOS/nixpkgs/02c087f3fe673c9e317f206a627cb6b910336dbe";
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     # Temporary: the previous nixpkgs lock, held for the plugins that cannot
