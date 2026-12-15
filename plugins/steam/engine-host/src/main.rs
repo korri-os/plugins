@@ -81,7 +81,7 @@ mod qr;
 mod saves;
 mod session_pids;
 
-use session_pids::{session_cgroup_from, SESSION_ASSUMED, SESSION_CGROUP, SESSION_PIDS};
+use session_pids::{session_cgroup_from, SESSION_CGROUP, SESSION_PIDS};
 use std::{
     collections::{BTreeMap, BTreeSet},
     env,
@@ -3182,7 +3182,6 @@ fn run(out: &mut File) -> Result<(), String> {
         let mut session_seen = false;
         let mut idle_since: Option<Instant> = None;
         let mut session_pids_reported = 0;
-        let mut session_assumed_reported = 0;
         'pump: loop {
             frame(engine);
             let now = Instant::now();
@@ -3731,19 +3730,6 @@ fn run(out: &mut File) -> Result<(), String> {
                         &format!(r#"{{"event":"session_pid","session":{session},"host":{host}}}"#),
                     )?;
                     session_pids_reported += 1;
-                }
-                let assumed: Vec<i32> = SESSION_ASSUMED
-                    .lock()
-                    .map(|s| s.iter().copied().skip(session_assumed_reported).collect())
-                    .unwrap_or_default();
-                for session in assumed {
-                    // Nested mode: the game's pid is in a PID namespace the
-                    // host cannot see; the held session lock vouches for it.
-                    json(
-                        out,
-                        &format!(r#"{{"event":"session_pid_hidden","session":{session}}}"#),
-                    )?;
-                    session_assumed_reported += 1;
                 }
                 if session_lock.is_some() && session_held_reported != Some(!free) {
                     json(

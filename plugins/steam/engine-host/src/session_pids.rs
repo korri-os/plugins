@@ -28,15 +28,12 @@ const SYS_KILL: c_long = 62;
 // ends with the pid inside the unit. Both files are world-readable; the host's
 // bwrap user namespace cannot read another process's /proc/PID/ns links.
 //
-// Nested Korri (ADR 0100) starts the host unit with PrivatePIDs=yes too, so
-// the host and the game sit in two sibling PID namespaces: no game process
-// is visible here, cgroup.procs lists each of them as 0, and no translation
-// is possible. The engine then dropped the game a moment after it started
-// and the game quit with that pipe error (asama, 2026-12-14). There the
-// session lock is the game's liveness: while the game unit holds it, a
-// kill(pid, 0) the host cannot translate and that names no process here
-// answers "alive". Once the lock is free the session cgroup is cleared and
-// kill is the plain system call again.
+// Every host sees the game unit's PID namespace as a child of its own: korrid
+// starts no host unit, dedicated or nested, in a PID namespace of its own
+// (Korri ADR 0124, 2026-12-15). A pid this session translated once and no
+// longer translates names a game process that is gone: `kill` answers "no
+// such process" and never sends the signal to the process of this namespace
+// that has the same number (it could be the compositor).
 /// The cgroup of the session lock's holder (the game unit), while held.
 /// The engine's threads call `kill`; the main loop sets this at each probe.
 pub(crate) static SESSION_CGROUP: Mutex<Option<String>> = Mutex::new(None);
@@ -46,51 +43,33 @@ pub(crate) static SESSION_PIDS: Mutex<Vec<(i32, i32)>> = Mutex::new(Vec::new());
 pub extern "C" fn kill(pid: c_int, sig: c_int) -> c_int {
     let cgroup = SESSION_CGROUP.lock().ok().and_then(|c| c.clone());
     let translated = cgroup.as_deref().and_then(|c| session_pid(c, pid));
+    let mut seen = SESSION_PIDS.lock().unwrap_or_else(|e| e.into_inner());
     let target = match translated {
         Some(host_pid) => {
-            if let Ok(mut seen) = SESSION_PIDS.lock() {
-                if !seen.contains(&(pid, host_pid)) {
-                    seen.push((pid, host_pid));
-                }
+            if !seen.contains(&(pid, host_pid)) {
+                seen.push((pid, host_pid));
             }
             host_pid
         }
+        None if was_session_pid(&seen, pid) => {
+            // SAFETY: errno is this thread's; kill(2) sets ESRCH the same way.
+            unsafe { *__errno_location() = ESRCH };
+            return -1;
+        }
         None => pid,
     };
+    drop(seen);
     // SAFETY: the kill system call with plain integer arguments; errno is set
     // by the libc syscall wrapper as kill(2) would set it.
-    let result = unsafe { syscall(SYS_KILL, target as c_long, sig as c_long) as c_int };
-    let no_such_process =
-        result != 0 && std::io::Error::last_os_error().raw_os_error() == Some(ESRCH);
-    if assume_alive(translated, no_such_process, sig, pid)
-        && cgroup.as_deref().is_some_and(session_hidden)
-    {
-        if let Ok(mut assumed) = SESSION_ASSUMED.lock() {
-            if !assumed.contains(&pid) {
-                assumed.push(pid);
-            }
-        }
-        return 0;
-    }
-    result
+    unsafe { syscall(SYS_KILL, target as c_long, sig as c_long) as c_int }
 }
-/// Only the liveness probe (signal 0) of a pid no process here has, that the
-/// session did not translate; the caller then checks that the session is hidden.
-fn assume_alive(translated: Option<c_int>, no_such_process: bool, sig: c_int, pid: c_int) -> bool {
-    translated.is_none() && no_such_process && sig == 0 && pid > 0
+unsafe extern "C" {
+    fn __errno_location() -> *mut c_int;
 }
-const ESRCH: i32 = 3;
-/// Session pids `kill` answered "alive" for without seeing them (nested
-/// mode), first use order, for the JSON report.
-pub(crate) static SESSION_ASSUMED: Mutex<Vec<i32>> = Mutex::new(Vec::new());
-/// The session's processes are in a PID namespace this host cannot see.
-fn session_hidden(cgroup: &str) -> bool {
-    std::fs::read_to_string(format!("/sys/fs/cgroup{cgroup}/cgroup.procs"))
-        .is_ok_and(|procs| procs_hidden(&procs))
-}
-/// cgroup.procs read from outside a process's PID namespace lists it as 0.
-fn procs_hidden(procs: &str) -> bool {
-    procs.lines().any(|pid| pid.trim() == "0")
+const ESRCH: c_int = 3;
+/// A pid of the session's earlier translations.
+fn was_session_pid(seen: &[(i32, i32)], pid: c_int) -> bool {
+    pid > 0 && seen.iter().any(|&(session, _)| session == pid)
 }
 /// The pid, in this PID namespace, of the process in `cgroup` whose innermost
 /// pid is `pid`.
@@ -166,26 +145,13 @@ mod tests {
         }
     }
     #[test]
-    fn a_session_is_hidden_when_cgroup_procs_lists_a_process_as_0() {
-        // Read from the host's own PID namespace (nested mode, asama).
-        assert!(procs_hidden("0\n0\n0\n"));
-        assert!(procs_hidden("0\n"));
-        // Read from the namespace that holds the game unit's (aka).
-        assert!(!procs_hidden("180128\n180142\n182568\n"));
-        assert!(!procs_hidden(""));
-        assert!(!session_hidden("/no.slice/none.service"));
-    }
-    #[test]
-    fn only_the_probe_of_an_unknown_untranslated_pid_is_assumed_alive() {
-        assert!(assume_alive(None, true, 0, 473));
-        // Translated (aka): the real answer, even "no such process".
-        assert!(!assume_alive(Some(182568), true, 0, 473));
-        // A process of this namespace has that pid: the real answer.
-        assert!(!assume_alive(None, false, 0, 473));
-        // A real signal is never answered for the game.
-        assert!(!assume_alive(None, true, 9, 473));
-        assert!(!assume_alive(None, true, 0, 0));
-        assert!(!assume_alive(None, true, 0, -473));
+    fn a_session_pid_that_no_longer_translates_names_no_process() {
+        let seen = [(473, 182568)];
+        assert!(was_session_pid(&seen, 473));
+        assert!(!was_session_pid(&seen, 182568));
+        assert!(!was_session_pid(&seen, 474));
+        assert!(!was_session_pid(&seen, 0));
+        assert!(!was_session_pid(&seen, -473));
     }
     #[test]
     fn kill_without_a_session_passes_the_pid_through() {
