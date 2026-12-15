@@ -166,6 +166,61 @@ def resolve(root, path, kind, fold):
     return current
 
 
+def windows_split(line):
+    """Split a command line as a Windows program's C runtime does.
+
+    Steam hands a Windows entry's arguments to the game as one command line,
+    and the game's runtime splits it: a backslash is literal unless a quote
+    follows it. Hades' "/c=..\\ /steampowered" is two words, "/c=..\\" and
+    "/steampowered"; a POSIX split reads "\\ " as an escaped space and makes
+    one word, and Hades then looks for its content in "x64\\.. \\steampowered".
+    """
+    words, word, quoted, started, i = [], [], False, False, 0
+    while i < len(line):
+        c = line[i]
+        if c == "\\":
+            n = 0
+            while i < len(line) and line[i] == "\\":
+                n, i = n + 1, i + 1
+            if i < len(line) and line[i] == '"':
+                word.append("\\" * (n // 2))
+                if n % 2:
+                    word.append('"')
+                    i += 1
+            else:
+                word.append("\\" * n)
+            started = True
+            continue
+        if c == '"':
+            if quoted and line[i + 1:i + 2] == '"':
+                word.append('"')
+                i += 1
+            else:
+                quoted = not quoted
+            started = True
+        elif c in " \t" and not quoted:
+            if started:
+                words.append("".join(word))
+            word, started = [], False
+        else:
+            word.append(c)
+            started = True
+        i += 1
+    if started:
+        words.append("".join(word))
+    return words
+
+
+def split_args(line, os_name):
+    """An entry's arguments as words, split as its platform splits them."""
+    if os_name == "windows":
+        return windows_split(line)
+    try:
+        return shlex.split(line)
+    except ValueError:
+        return line.split()
+
+
 def main():
     if len(sys.argv) in (5, 6) and sys.argv[1] == "--resolve" and sys.argv[4] in ("file", "dir"):
         fold = sys.argv[5:] == ["--fold"]
@@ -223,10 +278,7 @@ def main():
     }
     for k, v in fields.items():
         print(f"{k}={shlex.quote(v)}")
-    try:
-        words = shlex.split(fields["ARGS"])
-    except ValueError:
-        words = fields["ARGS"].split()
+    words = split_args(fields["ARGS"], want_os)
     print("ARGV=(" + " ".join(shlex.quote(w) for w in words) + ")")
 
 

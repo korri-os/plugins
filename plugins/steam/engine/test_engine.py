@@ -144,6 +144,15 @@ def manifest_text(depots=()):
             f'\t"InstalledDepots"\n\t{{\n{inner}\t}}\n}}\n')
 
 
+def load_launch_entry():
+    """launch-entry.py as a module (its name has a dash)."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("launch_entry", HERE / "launch-entry.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 class LaunchEntryTests(unittest.TestCase):
     def pick(self, app, os_name="windows"):
         with tempfile.TemporaryDirectory() as tmp:
@@ -164,6 +173,32 @@ class LaunchEntryTests(unittest.TestCase):
         fields = dict(line.split("=", 1) for line in result.stdout.splitlines() if not line.startswith("ARGV"))
         self.assertEqual(shlex.split(fields["EXE"]), ["bin/game.exe"])
         self.assertIn("ARGV=(-a 'b c')", result.stdout)
+
+    def test_windows_arguments_split_as_windows_splits_them(self):
+        # Hades (1145360): a trailing backslash is literal, not an escaped space.
+        result = self.pick(launch_config(
+            {"executable": "x64\\Hades.exe", "arguments": "/c=..\\ /steampowered /ShowFPS=false",
+             "config": {"oslist": "windows"}},
+        ))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("ARGV=('/c=..\\' /steampowered /ShowFPS=false)", result.stdout)
+
+    def test_windows_split_follows_the_c_runtime_rules(self):
+        split = load_launch_entry().windows_split
+        cases = {
+            'a "b c" d': ["a", "b c", "d"],
+            'a\\\\"b c" d': ["a\\b c", "d"],
+            'a\\"b c': ['a"b', "c"],
+            'C:\\x\\ ""': ["C:\\x\\", ""],
+            '"a""b"': ['a"b'],
+            "  a\t b  ": ["a", "b"],
+        }
+        for line, words in cases.items():
+            self.assertEqual(split(line), words, line)
+
+    def test_linux_arguments_keep_the_shell_split(self):
+        split = load_launch_entry().split_args
+        self.assertEqual(split("-a 'b c' d\\ e", "linux"), ["-a", "b c", "d e"])
 
     def test_platforms_follow_the_installed_depots(self):
         app = launch_config(*BOTH["entries"], depots=BOTH["depots"])
