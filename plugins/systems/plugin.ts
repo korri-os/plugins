@@ -12,10 +12,16 @@
 // evidence and header rules of every enabled plugin that declares the same
 // system (Core SCRIPTING.md), so a device that still has those plugins
 // matches the same files as before. README.md lists the sources.
+//
+// `ps3` and `pc` are titles only, with no content rules (owner decision
+// 2026-12-16: a native port's release names its original machine). Their
+// games are hand library entries identified by hash, so discovery never
+// matches a file to them. `pc` is the id Korri's shell already draws a PC
+// card for (Core clients/shell/packages/velvet/src/systems.ts).
 export const name = "systems"
 export const title = "Systems"
 export const description =
-  "Declares the systems that single-game plugins used to declare, so their library folders work without them or a runner."
+  "Declares shared systems, so library folders and games work without a single-game plugin or a runner."
 
 export const systems = {
   // @simonwjackson:ffta-recomp (and wario-land-4, the same record). The
@@ -64,4 +70,9 @@ export const systems = {
     title: "Xbox 360",
     content: { extensions: ["iso", "xex"] },
   },
+  // 3D Dot Game Heroes (Cubic.Heroes) and Tokyo Jungle (ps3recomp) on aka.
+  ps3: { title: "PlayStation 3" },
+  // Diablo II (d2decomp) and The Simpsons: Hit & Run (shar) on aka: ports
+  // of games whose original release is the PC one.
+  pc: { title: "PC" },
 }

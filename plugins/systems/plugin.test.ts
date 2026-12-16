@@ -96,6 +96,8 @@ describe("@korri:systems", () => {
       ps2: { title: "PlayStation 2", content: { extensions: ["iso"] } },
       ps4: { title: "PlayStation 4", content: { extensions: ["bin", "elf"] } },
       "xbox-360": { title: "Xbox 360", content: { extensions: ["iso", "xex"] } },
+      ps3: { title: "PlayStation 3" },
+      pc: { title: "PC" },
     })
   })
 
@@ -116,6 +118,16 @@ describe("@korri:systems", () => {
       for (const rule of found!.rules.header) combined.header.add(rule)
       expect(sorted(combined)).toEqual(sorted(found!.rules))
       expect([...found!.titles]).toEqual([own[id].title!])
+    }
+  })
+
+  // A title-only system matches no file, and no public plugin declares it,
+  // so its title is the only one a device shows.
+  test("ps3 and pc are titles only, declared by no public plugin", async () => {
+    const declared = await publicSystems()
+    for (const id of ["ps3", "pc"] as const) {
+      expect(Object.keys(plugin.systems[id])).toEqual(["title"])
+      expect(declared.has(id)).toBe(false)
     }
   })
 

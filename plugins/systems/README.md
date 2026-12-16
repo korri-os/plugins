@@ -29,8 +29,22 @@ matches the same files as before.
 | `ps2` | PlayStation 2 | `iso` | `@simonwjackson:ico` |
 | `ps4` | PlayStation 4 | `bin`, `elf` | `@simonwjackson:sotc`, `bloodborne`, `gr2`, `grr`, `lbp3`, `tlg` (`bin`); `@simonwjackson:uncharted` (`bin`, `elf`) |
 | `xbox-360` | Xbox 360 | `iso`, `xex` | `@simonwjackson:skate-3`, `fable-ii-recomp`, `the-simpsons-game` (`iso`); `@simonwjackson:nocturne` (`xex`) |
+| `ps3` | PlayStation 3 | none | new, owner decision 2026-12-16 |
+| `pc` | PC | none | new, owner decision 2026-12-16 |
 
-None of these declarations has layouts, name evidence, headers or
+### Title-only systems: `ps3` and `pc`
+
+Owner decision 2026-12-16: a native port, recomp or decomp names the
+system of its original machine in its library release. 3D Dot Game Heroes
+and Tokyo Jungle came from the PS3; Diablo II and The Simpsons: Hit & Run
+from the PC. No plugin declared either system, so the library showed the
+bare id. These two records have a title and no content rules: their games
+are hand library entries identified by hash, and no file in a library
+folder should match them. `pc` is the id Korri's shell already draws a PC
+card for (Core `clients/shell/packages/velvet/src/systems.ts`, where
+`windows`, `dos` and `steam` are aliases of it).
+
+None of the copied declarations has layouts, name evidence, headers or
 `externalIds`, so this plugin has none.
 
 ### Systems a public runner also declares
@@ -71,8 +85,9 @@ korrid admits the folder under `@korri` (`korrid-dev-declaration`, the
 first step of `korri-plugin-dev`), `plugin.ts` type-checks, and
 `plugin.test.ts` asserts that the declaration is the one above, that a
 device with libretro's `gba`, `n64`, `nes` or `snes` matches the same files
-with this plugin as without it, and that `ps2` gains only extensions the
-public declaration lacks.
+with this plugin as without it, that `ps2` gains only extensions the
+public declaration lacks, and that `ps3` and `pc` have only a title and no
+public plugin declares them.
 
 ## Install
 
