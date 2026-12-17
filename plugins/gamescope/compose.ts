@@ -105,6 +105,8 @@ export const settingsRules: Record<string, SettingRule> = {
     valid: shaderName,
   },
   "reshade-technique-idx": { kind: "integer", minimum: 0, maximum: intMax },
+  // Korri patch 0010: 30 to 60 fps interpolation on the NPU through npud.
+  "npu-interpolate": { kind: "boolean" },
   "xwayland-count": { kind: "integer", minimum: 1, maximum: intMax },
   steam: { kind: "boolean" },
   "virtual-connector-strategy": {
@@ -150,6 +152,7 @@ export const settingsPaths: Record<string, string> = {
   "prefer-vk-device": "backend.prefer-vk-device",
   "reshade-effect": "video.reshade.effect",
   "reshade-technique-idx": "video.reshade.technique-index",
+  "npu-interpolate": "video.npu-interpolate",
   "xwayland-count": "window.xwayland-count",
   steam: "steam.enable",
   "virtual-connector-strategy": "steam.virtual-connector-strategy",
@@ -312,6 +315,11 @@ interface SettingsSchema {
   dependentRequired?: Record<string, string[]>
 }
 const touchModes = ["hover", "left", "right", "middle", "passthrough", "disabled", "trackpad"]
+// Off by default: it holds each game frame for one 60 Hz vblank (about
+// 21 to 23 ms more latency, NPU-UPSCALE.md). It needs npud with RIFE weights.
+const npuInterpolateDescription =
+  "Gamescope --npu-interpolate. Shows 30 fps games at 60 fps with frames made on the NPU " +
+  "(npud, RIFE). Adds about one frame of latency. Games above 30 fps pass through."
 const inverted = new Set(["disable-color-management", "disable-xres"])
 const nativeByPath = new Map(Object.entries(settingsPaths).map(([key, path]) => [path, key]))
 
@@ -451,6 +459,11 @@ export function describeSettings(_input: { id: string }) {
     if (leaf.enum)
       leaf.oneOf = leaf.enum.map(value => ({ const: value, title: value.replace(/-/g, " ") }))
     if (key === "force-composition") leaf.default = forceCompositionDefault
+    if (key === "npu-interpolate") {
+      leaf.title = "NPU frame interpolation"
+      leaf.description = npuInterpolateDescription
+      leaf.default = false
+    }
     parent.properties ??= {}
     parent.properties[names[names.length - 1]] = leaf
   }

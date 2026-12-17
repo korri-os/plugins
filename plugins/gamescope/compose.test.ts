@@ -365,6 +365,7 @@ test("types exactly the reviewed Gamescope options, keyed by their long option n
     "prefer-vk-device",
     "reshade-effect",
     "reshade-technique-idx",
+    "npu-interpolate",
     "xwayland-count",
     "steam",
     "virtual-connector-strategy",
@@ -714,7 +715,7 @@ test("string settings accept exactly Gamescope's syntax", () => {
   }
 })
 
-test("describes all 38 nested leaves with metadata, native limits and the pacing default", () => {
+test("describes all 39 nested leaves with metadata, native limits and the pacing default", () => {
   const { schema, revision } = handlers["settings.describe"]({ id: "@korri:gamescope/default" })
   assert.equal(revision, "3.16.31-plugin")
   const leaves: string[] = []

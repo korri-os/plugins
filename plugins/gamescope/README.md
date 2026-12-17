@@ -102,6 +102,7 @@ entry in `main.cpp` and the code that reads its value.
 | `backend.prefer-vk-device` | string | `VENDOR:DEVICE`, 1..8 hex digits each, no `0x` (`sscanf "%X:%X"`) | First qualifying GPU | `--prefer-vk-device` | 74; 825 |
 | `video.reshade.effect` | string | A relative file name; no empty, `.` or `..` segment, no NUL | None | `--reshade-effect` | 155; steamcompmgr 9875 |
 | `video.reshade.technique-index` | integer | 0..2147483647 | Gamescope default (0) | `--reshade-technique-idx` | 156; `atoi`, steamcompmgr 9877 |
+| `video.npu-interpolate` | boolean | `true`, `false` | **Off** (schema default `false`) | `--npu-interpolate` | Patch `0010`; below |
 | `window.xwayland-count` | integer | 1..2147483647 | Gamescope default (1) | `--xwayland-count` | 120; `parse_integer` 799 |
 | `steam.enable` | boolean | `true`, `false` | Off | `--steam` | 135; 781 |
 | `steam.virtual-connector-strategy` | choice | `SingleApplication`, `SteamControlled`, `PerAppId`, `PerWindow` | `SingleApplication`; `SteamControlled` with `steam.enable` | `--virtual-connector-strategy` | 127; 851 |
@@ -146,8 +147,8 @@ set `video.force-composition` to `false` in that layer.
 ### Options that are not typed
 
 These Gamescope 3.16.31 options have no typed setting. `config.append` still
-passes them to Gamescope. All 84 options are accounted for: 38 typed, 3 fixed,
-43 here.
+passes them to Gamescope. All 85 options (84 upstream and `0010`'s
+`--npu-interpolate`) are accounted for: 39 typed, 3 fixed, 43 here.
 
 | Options | Reason |
 | --- | --- |
@@ -181,6 +182,56 @@ must verify package/file existence and report native startup failures. The
 plugin cannot inspect files or start a process, and never returns an unmodified
 plan as a fallback.
 
+### NPU frame interpolation (`0010`)
+
+`video.npu-interpolate` (`--npu-interpolate`, or `GAMESCOPE_NPU_INTERPOLATE=1`
+in Gamescope's environment) shows a game that runs at 30 fps at 60 fps. It is
+off by default because it adds one 60 Hz frame of latency. Turn it on per
+game in that game's launch layer.
+
+- Gamescope engages only when the focused window's frames arrive about every
+  second vblank: the mean of the last 8 intervals is 1.7 to 2.3 vblank
+  periods. It disengages when the mean of the last 4 is below 1.5 or above
+  2.6, or after a pause of 4 periods. Faster games pass through untouched,
+  with no copy and no NPU work.
+- When it engages, a compute pass downscales the previous and the new frame
+  into npud's input dma-buf at half size (multiples of 32, at most 1024 per
+  side). A worker thread waits for that pass and rings npud's doorbell
+  (`INIT_FG`, RIFE 4.22-lite, npud-proto.h v2). The paint that would show the
+  new frame waits until 65% of a vblank period for the flow. A warp pass then
+  builds the middle frame at full size, and Gamescope shows it. The real frame
+  follows one vblank later.
+- Fallback: without npud, its weights, or a run in time, the frame is shown
+  as it is. Gamescope logs the cause once per failure (`npu_interp:`). Every
+  10 s it logs the counters `interpolated`, `missed`, `unavailable` and
+  `passthrough`, the NPU time, the added latency and the paint-gap p50, p95
+  and p99. Three misses in a row pause interpolation for 5 s.
+  `GAMESCOPE_NPU_INTERPOLATE_TRACE=1` logs every frame and paint.
+- npud owns the QNN runtime. Gamescope links no QNN code and uses no QNN
+  header. `src/npud-proto.h` is vendored unchanged from Phonewave
+  (<https://github.com/denialwm/phonewave>, commit `b24b025f`, MIT; the
+  licence text is in the file).
+- Socket: Gamescope tries `GAMESCOPE_NPUD_SOCKET`, then `/run/npud/socket`,
+  then npud's abstract socket `@denial-npud`. Korri's nested sandbox
+  (`korri-nested-sandbox`, Core ADR 0124) scopes abstract Unix sockets with
+  Landlock. A game launched nested therefore gets `EPERM` until npud also
+  listens on `/run/npud/socket`. Gamescope then logs the cause and shows
+  frames plain.
+
+Measured on asama on 2026-12-17: Ghostship (Super Mario 64) at its 30 fps
+setting, in Gamescope nested in a private headless Sway 1.12 as user `korri`,
+1216x2688 at 60 Hz. Details are in [NPU-UPSCALE.md](NPU-UPSCALE.md).
+
+| | Plain (30 fps) | `--npu-interpolate` |
+| --- | --- | --- |
+| Frames shown per 10 s | 300 (Ghostship log: 33.3 ms average) | 580 paints: 300 interpolated and the real ones |
+| Paint gap p50 / p95 / p99 | 33.3 ms (game frame time; max 34 to 37 ms) | 16.1 to 16.6 / 32.0 / 32.2 to 33.4 ms |
+| Gaps over 1.5 vblanks | every gap | 48 to 54 per 10 s (about 9% of paints) |
+| Added latency, real frame | 0 | 16.6 to 16.8 ms (one vblank); the paint before it waits 2.5 to 3.8 ms for the flow |
+| NPU time per frame | none | 3.0 to 3.1 ms average, 10.5 to 12.7 ms max |
+| Misses | none | 1 to 4 in the first 7 minutes of 10 |
+| Hottest NPU zone (nsphmx) | 44 to 46 °C (idle) | 62 °C maximum over 10 min |
+
 ### NPU upscaling
 
 There is no NPU filter. Upscaling on the Hexagon NPU of the NX809J was
@@ -201,7 +252,7 @@ nix build --no-link .#packages.aarch64-linux.korri-plugin-gamescope
 
 The check exercises the packaged handler, manifest, strict TypeScript types,
 and the native binary's `--version` and `--help`. `nix/gamescope-options-check.ts`
-then reads `gamescope_options` from the patched `src/main.cpp` and requires 84
+then reads `gamescope_options` from the patched `src/main.cpp` and requires 85
 options. Each typed key must be an exact entry, `no_argument` for a boolean
 and `required_argument` for the other kinds. The source check is necessary
 because getopt accepts abbreviations: the binary accepts `--hdr-enable`. For
@@ -231,6 +282,7 @@ patches stay intact. These additional patches are applied:
 | `0007` | Korri-local. Do not start the `gamescope-shdr` precompile thread (a `std::jthread` since upstream `389e7e2c`). Its keys do not match the runtime keys, `pipeline()` compiles on first use, and on the RG353M it held one core at about 100% for over a minute. |
 | `0008` | Korri-local. If no GPU qualifies, opt in to Mesa panvk for Bifrost from Gamescope's own process, retry once, then remove the opt-in from the environment. Prefer a GPU to a CPU device (llvmpipe). Details below. |
 | `0009` | Korri-local. Keep `--framerate-limit` (`video.fps-limit`). `paint_all` calls `update_app_target_refresh_cycle()` on every frame, and it reset the limit to the `gamescope_control` override, which is 0 when no client sets one, so the command line's limit ended at the first paint. The override still replaces the command line's limit. Upstream master has the same code. Measured below (korri#643). |
+| `0010` | Korri-local. `--npu-interpolate`: 30 to 60 fps interpolation on the NPU through Phonewave's npud, off by default. New files `npu_interp*`, `npud_client*`, `npud-proto.h` (vendored, MIT) and three compute shaders; one hook each in `paint_all`, the main loop and `main.cpp`. Described above (NPU frame interpolation). `tests/npu-interp-policy.cpp` tests when it engages and falls back. |
 
 The 3.16.18 set also carried upstream `c2d8f0c33266e36f8d91978171ba74a7cbd8a2e4`
 (skip planes that clip to zero or negative size; in 3.16.26 and later) and
@@ -246,7 +298,8 @@ to 3.16.31 and port ROCKNIX patches"):
 No other ROCKNIX patches are included. Upstream master after 3.16.31 has its
 own nested `wl_touch` commit (`30b1b1e7`) and a fix for a left click that
 stays down after a 2-finger tap (`1b17fcc1`). This set does not include them.
-The patches change neither the Gamescope version nor its options.
+The patches do not change the Gamescope version. `0010` adds one option,
+`--npu-interpolate`.
 
 ### Frame-rate limit (`0009`, korri#643)
 

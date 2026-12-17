@@ -443,7 +443,10 @@ flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" ] (
         korri-android-app-plugin = folderCheck "android-app" { };
         korri-gamescope-plugin = folderCheck "gamescope" {
           programs.korri-gamescope-program = gamescopeProgram;
-          tests = [ "compose.test.ts" ];
+          tests = [
+            "compose.test.ts"
+            "npu-interpolate.test.ts"
+          ];
         };
         korri-gamescope-program = import ./gamescope-check.nix {
           inherit pkgs;

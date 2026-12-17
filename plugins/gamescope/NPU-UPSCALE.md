@@ -192,3 +192,41 @@ Battery power was not measured: the phone was charging.
   mirrored weights by hash and the Sintel frame, and run
   `export_rife422.py`. This belongs to nixos-nx809j, where npud is packaged.
 - No change in npud is needed for 30 to 60 fps at these sizes.
+
+## Frame interpolation built (patch 0010, 2026-12-17)
+
+Patch `0010` adds `--npu-interpolate` (`video.npu-interpolate`, off by
+default). README.md describes how it engages, falls back and logs. This
+section records the device run.
+
+Setup: asama as user `korri`. Ghostship (Super Mario 64) runs with
+`InterpolationFPS` 30 in a private config copy, under Gamescope `-w 608 -h
+1344 -W 1216 -H 2688 -r 60`, nested in a private headless Sway 1.12. The
+flow runs at 320x672 in npud, with the weights at
+`/var/lib/npud/fg_rife422_qnn.bin` (made as above, removed after the run).
+
+| | Plain | `--npu-interpolate` |
+| --- | --- | --- |
+| Interpolated frames per 10 s | 0 | 300 of 300 game frames (first 7 minutes) |
+| Paints per 10 s | 300 | 555 to 581 |
+| Paint gap p50 / p95 / p99 | 33.3 ms | 16.1 to 16.6 / 32.0 / 32.2 to 33.4 ms |
+| Real frame shown later than without | 0 | 16.6 to 16.8 ms |
+| Paint wait for the flow (the middle frame) | 0 | 2.5 to 3.8 ms (trace) |
+| NPU time (doorbell round trip) | 0 | 3.0 to 3.1 ms average, max 10.5 to 12.7 ms |
+| Worker wait for the GPU pack | 0 | 0.31 to 0.36 ms average (copy and warp GPU time not measured) |
+| Misses in 7 minutes | 0 | 4 |
+| Hottest NPU zone, 10 minutes | 44 to 46 °C | 62 °C |
+
+About 9% of the paint gaps while engaged are longer than 1.5 vblanks (48 to
+54 per 10 s), so some frames still stay on screen for two vblanks. The cause
+is not found yet. After 7 minutes Simon started Hades through Korri on the
+same phone. Ghostship then ran at 38 to 46 ms per frame (its own log), and
+Gamescope disengaged as designed (passthrough 70 to 709). The numbers above
+are from the 7 minutes before that.
+
+Not measured yet: a run nested in the Korri compositor on the panel, a
+capture, and battery power (the phone was charging). A game that Korri
+launches runs in `korri-nested-sandbox`. Its Landlock scope blocks npud's
+abstract socket (`EPERM`, verified with a PING as `korri` inside and outside
+the sandbox). npud must also listen on `/run/npud/socket` before the
+setting works in a Korri launch.
