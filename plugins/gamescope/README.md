@@ -181,6 +181,13 @@ must verify package/file existence and report native startup failures. The
 plugin cannot inspect files or start a process, and never returns an unmodified
 plan as a fallback.
 
+### NPU upscaling
+
+There is no NPU filter. Upscaling on the Hexagon NPU of the NX809J was
+measured on 2026-12-17 and stopped: no openly licensed model beat FSR1
+within the frame budget at an acceptable temperature. The measurements and
+the zero-copy path are in [NPU-UPSCALE.md](NPU-UPSCALE.md).
+
 ## Build and checks
 
 Run only on a build machine:
