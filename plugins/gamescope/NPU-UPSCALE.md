@@ -1,4 +1,4 @@
-# NPU upscaling: measured, not built
+# NPU upscaling and frame interpolation: measured, not built
 
 Decision (2026-12-17): Gamescope keeps FSR1 and NIS on the GPU. No NPU
 filter is built. On the Nubia RedMagic 11 Pro (NX809J, SM8850, Adreno 840,
@@ -109,3 +109,86 @@ sharp edges and text, at QuickSRNet Small's cost (about 1.5 ms on the HTP
 for 608x1344). It also needs quantisation-aware weights (AIMET's int8
 encodings for QuickSRNet are a start) and a battery power measurement on
 battery.
+
+## Frame interpolation, 30 to 60 fps (2026-12-17)
+
+Result: interpolation fits the budget when the flow runs at half the game's
+resolution. It passed the stop rule; nothing is built yet.
+
+### Model and weights
+
+RIFE 4.22-lite from Practical-RIFE (<https://github.com/hzwer/Practical-RIFE>,
+MIT). Its README says the linked weights are under the same MIT licence. The
+author hosts them on Google Drive. HolyWu/vs-rife (MIT) mirrors them as a
+GitHub release asset at a stable URL:
+`https://github.com/HolyWu/vs-rife/releases/download/model/flownet_v4.22.lite.pkl`
+(21429303 bytes, sha256
+`8f6fb9105ba9e946762ee7190acbca3ca1cf14193eb81ca0955d492fb8558692`). Nobody
+compared the mirror with the Drive file. IFRNet (Dropbox) and FILM (Google
+Drive, and a much larger model) were not measured.
+
+The weights were measured only. They are in no repository, store path or
+cache.
+
+### Paths
+
+- ONNX Runtime QNN EP: the exported graph (with `GridSample`, fp16)
+  compiled, but the HTP refused to load it: `Failed to prepare graph 256.
+  Error 6020 through transport layer`, then `QNN_GRAPH_ERROR_INVALID_HANDLE`
+  on every run, at 608x1344 and at 960x544. QNN expanded the graph to about
+  85000 operations.
+- npud `INIT_FG` works. npud builds its own int8 graph from a DFG422Q1
+  bundle. `denialwm/denial-gaming` `upscaler/tools/export_rife422.py`
+  (commit `0e53d3e9`) made the bundle from the mirrored weights. A Sintel
+  4K frame (CC BY 3.0) replaced the tool's AION 2 calibration frame. The
+  tool reported 48.46 dB (W8A8, flow16) against 49.97 dB (FP32) at 832x576.
+  npud reads `/var/lib/npud/fg_rife422_qnn.bin` at every `INIT_FG`, so it
+  needs no restart. npud returns flow and mask at the input size; the client
+  warps on the GPU. npud refuses a side above 1024 pixels, so 608x1344 runs
+  as flow at 320x672.
+
+### Measurements (asama, as user `korri`, npud doorbell)
+
+| Flow size (game frame) | `graphExecute` median | Round trip in a 30 Hz loop (median / p99) | Hottest NPU zone, 60 s at 30 Hz | Compile on first use |
+| --- | --- | --- | --- | --- |
+| 320x672 (608x1344) | 4.54 ms (4.95 to 5.83 ms on real frames) | 6.18 / 10.72 ms | 45 to 53 °C | 6.6 s |
+| 480x288 (960x540) | 2.66 ms | 3.83 / 8.35 ms | 46 to 53 °C | 3.6 s |
+| 960x544 (960x540, flow at full size) | 23.61 ms | 23.02 / 30.58 ms | 45 to 72 °C | 16.7 s |
+| 576x1024 | 32.34 ms | not run | not run | 23.3 s |
+
+No run in the loops was late at 30 Hz. The round trip includes waking npud's
+doorbell thread, which sleeps between frames. Full-size flow misses the
+16.7 ms slot.
+
+Added latency: the interpolated frame between frames n and n+1 can only be
+made after frame n+1 arrives, and frame n+1 then shows one 60 Hz slot
+later. Frame n+1 arrives on screen 16.7 ms plus the compute time later than
+at plain 30 fps: about 23 ms at 608x1344 and about 20.5 ms at 540p (6.2 and
+3.8 ms loop medians). The GPU downscale and warp passes were not built. A
+bilinear pass at 1216x2688 took 0.32 ms, so they should add well under
+1 ms (inferred).
+
+Quality: Sintel triplets n, n+1, n+2 (24 fps, so twice the motion of 30 to
+60 fps). The interpolated frame from n and n+2 is compared with the real n+1.
+The flow ran in npud, and a numpy copy of the GPU warp produced the frame.
+
+| Frames | 30 fps (repeat n) | Blend | RIFE via npud, 608x1344 (flow 320x672) | RIFE via npud, 960x540 (flow 480x288) |
+| --- | --- | --- | --- | --- |
+| 2000 | 29.45 dB | 32.28 dB | 38.24 dB | 36.94 dB |
+| 6000 | 18.90 dB | 20.96 dB | 27.40 dB | 27.44 dB |
+| 10000 | 22.44 dB | 25.17 dB | 32.81 dB | 32.69 dB |
+| 13000 | 20.41 dB | 22.36 dB | 25.24 dB | 24.14 dB |
+
+Battery power was not measured: the phone was charging.
+
+### What building it needs
+
+- A Gamescope client of npud's `INIT_FG` and doorbell. It would downscale
+  the two frames into npud's input dma-buf, warp at full size from the flow
+  and mask, and present the result between frames n and n+1 on a 60 Hz
+  timeline. It would fall back to plain presentation when npud or the
+  weights are missing, or when a run misses its slot.
+- A reproducible weights bundle for npud: a Nix derivation could fetch the
+  mirrored weights by hash and the Sintel frame, and run
+  `export_rife422.py`. This belongs to nixos-nx809j, where npud is packaged.
+- No change in npud is needed for 30 to 60 fps at these sizes.
