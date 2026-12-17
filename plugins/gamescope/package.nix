@@ -11,7 +11,9 @@ pkgs.gamescope.overrideAttrs (old: {
   # d12ec394 (lost mouse lock in nested mode). Korri-local 0004-0008 run the
   # Vulkan renderer on Mesa panvk for Mali Bifrost (RG353M) with no device
   # configuration. Korri-local 0009 keeps --framerate-limit past the first
-  # paint (korri#643). Provenance and repro: README.md.
+  # paint (korri#643). Korri-local 0010 adds --npu-interpolate: 30 to 60 fps
+  # interpolation through Phonewave's npud, off by default. Provenance and
+  # repro: README.md.
   patches = (old.patches or [ ]) ++ [
     ./patches/0001-WaylandBackend-wire-up-wl_touch-implementation.patch
     ./patches/0002-WaylandBackend-acquire-only-attached-buffers.patch
@@ -22,5 +24,6 @@ pkgs.gamescope.overrideAttrs (old: {
     ./patches/0007-rendervulkan-compile-pipelines-on-demand.patch
     ./patches/0008-rendervulkan-opt-in-to-panvk-on-bifrost.patch
     ./patches/0009-steamcompmgr-keep-the-command-line-framerate-limit.patch
+    ./patches/0010-npu-interpolate-30-fps-games-through-npud.patch
   ];
 })

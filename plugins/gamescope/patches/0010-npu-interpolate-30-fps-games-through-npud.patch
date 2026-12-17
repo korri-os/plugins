@@ -1,0 +1,1566 @@
+From: Korri contributors
+Subject: [PATCH] npu_interp: interpolate 30 fps games to 60 fps through npud
+
+Add --npu-interpolate (also GAMESCOPE_NPU_INTERPOLATE=1), off by default.
+When on, and the focused window's frames arrive about every second vblank
+(mean of the last 8 intervals 1.7 to 2.3 vblank periods: 30 fps at 60 Hz),
+the frame that a paint would show is replaced by one interpolated between
+the previous and the new game frame; the new frame follows one vblank
+later. A faster game (mean of the last 4 below 1.5) passes through at
+once, with no copy and no NPU work.
+
+The flow comes from Phonewave's npud (RIFE 4.22-lite, INIT_FG and its
+shared-memory doorbell) at half the frame size. A compute pass packs both
+frames into npud's input dma-buf; a worker thread waits for it on a
+timeline semaphore and rings npud; the paint waits for the flow until 65%
+of the vblank period, then a compute pass warps at full size. The QNN
+runtime stays in npud: no QNN header or library is used. npud-proto.h is
+vendored unchanged from Phonewave (MIT, licence text in the file).
+
+Gamescope tries GAMESCOPE_NPUD_SOCKET, /run/npud/socket, then npud's
+abstract socket: Korri's nested sandbox scopes abstract sockets with
+Landlock. Without npud or its weights, or when a run misses its slot, the
+frame is shown as it is; a log line names the cause, and counters
+(interpolated, missed, unavailable, passthrough), NPU time, added latency
+and paint-gap percentiles are logged every 10 s. Three misses in a row
+pause interpolation for 5 s.
+
+Korri-local; not upstream.
+---
+  src/main.cpp                    |   6 +
+  src/meson.build                 |   5 +
+  src/npu_interp.cpp              | 720 ++++++++++++++++++++++++++++++++++++++++
+  src/npu_interp.hpp              |  29 ++
+  src/npu_interp_policy.hpp       | 174 ++++++++++
+  src/npud-proto.h                |  90 +++++
+  src/npud_client.cpp             | 191 +++++++++++
+  src/npud_client.hpp             |  52 +++
+  src/shaders/cs_npu_fg_copy.comp |  12 +
+  src/shaders/cs_npu_fg_pack.comp |  30 ++
+  src/shaders/cs_npu_fg_warp.comp |  50 +++
+  src/shaders/npu_fg.h            |  10 +
+  src/steamcompmgr.cpp            |  11 +-
+  13 files changed, 1379 insertions(+), 1 deletion(-)
+
+diff --git a/src/main.cpp b/src/main.cpp
+index 6a0fdb1..19894f8 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -27,6 +27,7 @@
+ #include "rendervulkan.hpp"
+ #include "wlserver.hpp"
+ #include "convar.h"
++#include "npu_interp.hpp"
+ #include "gpuvis_trace_utils.h"
+ #include "Utils/Defer.h"
+ #include "Utils/Parsers.h"
+@@ -155,6 +156,8 @@ const struct option *gamescope_options = (struct option[]){
+ 	{ "reshade-effect", required_argument, nullptr, 0 },
+ 	{ "reshade-technique-idx", required_argument, nullptr, 0 },
+ 
++	{ "npu-interpolate", no_argument, nullptr, 0 },
++
+ 	// Steam Deck options
+ 	{ "mura-map", required_argument, nullptr, 0 },
+ 
+@@ -219,6 +222,7 @@ const char usage[] =
+ 	"  --hdr-itm-target-nits          set the target luminace of the inverse tone mapping process.\n"
+ 	"                                 Default: 1000 nits, Max: 10000 nits\n"
+ 	"  --framerate-limit              Set a simple framerate limit. Used as a divisor of the refresh rate, rounds down eg 60 / 59 -> 60fps, 60 / 25 -> 30fps. Default: 0, disabled.\n"
++	"  --npu-interpolate              Interpolate 30 fps games to 60 fps on the NPU through npud (also GAMESCOPE_NPU_INTERPOLATE=1). Adds about one frame of latency. Default: off.\n"
+ 	"  --mangoapp                     Launch with the mangoapp (mangohud) performance overlay enabled. You should use this instead of using mangohud on the game or gamescope.\n"
+ 	"  --adaptive-sync                Enable adaptive sync if available (variable rate refresh)\n"
+ 	"\n"
+@@ -834,6 +838,8 @@ int main(int argc, char **argv)
+ 					g_bForceRelativeMouse = true;
+ 				} else if (strcmp(opt_name, "display-index") == 0) {
+ 					g_nNestedDisplayIndex = parse_integer( optarg, opt_name );
++				} else if (strcmp(opt_name, "npu-interpolate") == 0) {
++					g_bNpuInterpolate = true;
+ 				} else if (strcmp(opt_name, "adaptive-sync") == 0) {
+ 					cv_adaptive_sync = true;
+ 				} else if (strcmp(opt_name, "expose-wayland") == 0) {
+diff --git a/src/meson.build b/src/meson.build
+index ae3ac16..63f8d65 100644
+--- a/src/meson.build
++++ b/src/meson.build
+@@ -71,6 +71,9 @@ shader_src = [
+   'shaders/cs_nis_fp16.comp',
+   'shaders/cs_rgb_to_nv12.comp',
+   'shaders/cs_sgsr.comp',
++  'shaders/cs_npu_fg_copy.comp',
++  'shaders/cs_npu_fg_pack.comp',
++  'shaders/cs_npu_fg_warp.comp',
+ ]
+ 
+ spirv_shaders = glsl_generator.process(shader_src)
+@@ -115,6 +118,8 @@ src = [
+   'wlserver.cpp',
+   'vblankmanager.cpp',
+   'rendervulkan.cpp',
++  'npu_interp.cpp',
++  'npud_client.cpp',
+   'log.cpp',
+   'ime.cpp',
+   'mangoapp.cpp',
+diff --git a/src/npu_interp.cpp b/src/npu_interp.cpp
+new file mode 100644
+index 0000000..e7e72a0
+--- /dev/null
++++ b/src/npu_interp.cpp
+@@ -0,0 +1,720 @@
++// NPU frame interpolation: Vulkan passes around npud's RIFE flow (npu_interp.hpp).
++#include "npu_interp.hpp"
++#include "npu_interp_policy.hpp"
++#include "npud_client.hpp"
++
++#include <algorithm>
++#include <atomic>
++#include <cerrno>
++#include <cstdlib>
++#include <cstring>
++#include <chrono>
++#include <iterator>
++#include <memory>
++#include <optional>
++#include <condition_variable>
++#include <mutex>
++#include <thread>
++#include <unistd.h>
++
++#include <drm_fourcc.h>
++
++#include "rendervulkan.hpp"
++#include "main.hpp"
++#include "log.hpp"
++#include "steamcompmgr.hpp"
++
++#include "cs_npu_fg_copy.h"
++#include "cs_npu_fg_pack.h"
++#include "cs_npu_fg_warp.h"
++
++bool g_bNpuInterpolate = false;
++
++static LogScope npu_log( "npu_interp" );
++
++namespace gamescope
++{
++	namespace
++	{
++		enum Pass : uint32_t { kCopy, kPack, kWarp, kPassCount };
++
++		struct PushData_t
++		{
++			uint32_t uWidth, uHeight;
++			uint32_t uFlowWidth, uFlowHeight;
++		};
++
++		struct ImportedBuffer_t
++		{
++			VkBuffer buffer = VK_NULL_HANDLE;
++			VkDeviceMemory memory = VK_NULL_HANDLE;
++			VkDeviceSize size = 0;
++		};
++
++		// The last 10 s, for the periodic log line.
++		struct Window_t
++		{
++			double flNpuMsSum = 0, flNpuMsMax = 0, flGpuMsSum = 0, flDelayMsSum = 0;
++			uint32_t uRuns = 0, uDelays = 0, uShown = 0;
++			// Paint-to-paint gaps in 0.1 ms, for percentiles (up to 1024 per window).
++			uint16_t uGaps[ 1024 ] = {};
++			uint32_t uGapCount = 0;
++			uint32_t uLongGaps = 0; // gaps over 1.5 vblank periods: a repeated frame
++			uint64_t ulStartNs = 0;
++		};
++
++		enum class SessionState { Idle, Starting, Ready, Failed };
++
++		// One npud run, on a worker thread so the main loop never waits for it:
++		// wait for the GPU's pack (a timeline point), ring npud, wait for its answer.
++		enum class JobState { Idle, Running, Done };
++		struct Job_t
++		{
++			uint64_t ulPoint = 0;
++			uint64_t ulDeadlineNs = 0;
++			uint32_t uPrev = 0;          // the copy that was "previous" for this frame
++			CNpudFgSession::RunResult eResult = CNpudFgSession::RunResult::Failed;
++			uint64_t ulNpuNs = 0, ulExecNs = 0, ulGpuNs = 0;
++		};
++
++		struct NpuInterp_t
++		{
++			bool bChecked = false;
++			bool bEnabled = false;
++			CNpuInterpPolicy policy;
++
++			// npud session; a thread runs the blocking INIT_FG.
++			std::mutex mu;
++			std::atomic<SessionState> eSession{ SessionState::Idle };
++			std::unique_ptr<CNpudFgSession> pSession;
++			int nSessionError = 0;
++			uint64_t ulRetryAtNs = 0;
++			bool bSessionImported = false;
++
++			uint32_t uWidth = 0, uHeight = 0, uFlowWidth = 0, uFlowHeight = 0;
++
++			bool bVkReady = false;
++			VkDescriptorSetLayout setLayout = VK_NULL_HANDLE;
++			VkPipelineLayout pipelineLayout = VK_NULL_HANDLE;
++			VkDescriptorPool descriptorPool = VK_NULL_HANDLE;
++			VkPipeline pipelines[ kPassCount ] = {};
++			// Two sets per pass: a frame's set may still be in use on the GPU while
++			// the next frame writes the other one.
++			VkDescriptorSet sets[ 2 ][ kPassCount ] = {};
++			uint32_t uSet = 0;
++			std::shared_ptr<VulkanTimelineSemaphore_t> pTimeline;
++			uint64_t ulTimelinePoint = 0;
++
++			std::thread worker;
++			std::condition_variable cv;
++			JobState eJob = JobState::Idle;  // guarded by mu
++			Job_t job;                       // guarded by mu
++			ImportedBuffer_t in, out;
++
++			gamescope::OwningRc<CVulkanTexture> copies[ 2 ];
++			uint32_t uPrev = 0;
++			gamescope::OwningRc<CVulkanTexture> interp;
++			// Identity only: no reference, so a client buffer is never held back.
++			const CVulkanTexture *pLastTex = nullptr;
++			const CVulkanTexture *pReadyTex = nullptr; // the frame g_npu.interp leads into
++			bool bReadyShown = false;
++			bool bTrace = false;
++
++			uint64_t ulLastPaintNs = 0;
++			uint64_t ulInterpPaintNs = 0;
++			uint64_t ulArrivalPaintNs = 0;
++			Window_t window;
++		};
++
++		// Never destroyed: at exit the worker thread may still wait on its condition
++		// variable, and the Vulkan objects outlive the Wayland server.
++		NpuInterp_t &g_npu = *new NpuInterp_t;
++
++		uint64_t VblankPeriodNs()
++		{
++			int nmHz = g_nNestedRefresh ? g_nNestedRefresh : g_nOutputRefresh;
++			return nmHz > 0 ? 1'000'000'000'000ull / uint64_t( nmHz ) : 16'666'667ull;
++		}
++
++		uint32_t AlignUp32( uint32_t u ) { return ( u + 31u ) & ~31u; }
++
++		// Half size (the measured configuration), rounded up to npud's multiples
++		// of 32, and smaller if a side would pass npud's 1024 limit.
++		void ChooseFlowSize( uint32_t uWidth, uint32_t uHeight, uint32_t *pW, uint32_t *pH )
++		{
++			for ( uint32_t uDiv = 2; ; uDiv++ )
++			{
++				*pW = std::max( 64u, AlignUp32( ( uWidth + uDiv - 1 ) / uDiv ) );
++				*pH = std::max( 64u, AlignUp32( ( uHeight + uDiv - 1 ) / uDiv ) );
++				if ( *pW <= 1024 && *pH <= 1024 )
++					return;
++			}
++		}
++
++		bool Eligible( CVulkanTexture *pTex )
++		{
++			if ( !pTex || pTex->isYcbcr() )
++				return false;
++			switch ( pTex->drmFormat() )
++			{
++				case DRM_FORMAT_XRGB8888: case DRM_FORMAT_ARGB8888:
++				case DRM_FORMAT_XBGR8888: case DRM_FORMAT_ABGR8888:
++					return true;
++				default:
++					return false;
++			}
++		}
++
++		void GlobalBarrier( VkCommandBuffer cmd, VkAccessFlags src, VkAccessFlags dst )
++		{
++			VkMemoryBarrier barrier = { VK_STRUCTURE_TYPE_MEMORY_BARRIER, nullptr, src, dst };
++			g_device.vk.CmdPipelineBarrier( cmd, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
++				VK_PIPELINE_STAGE_ALL_COMMANDS_BIT | VK_PIPELINE_STAGE_HOST_BIT, 0, 1, &barrier, 0, nullptr, 0, nullptr );
++		}
++
++		VkPipeline CreatePipeline( const uint32_t *pCode, size_t uBytes )
++		{
++			VkShaderModuleCreateInfo moduleInfo = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, nullptr, 0, uBytes, pCode };
++			VkShaderModule module = VK_NULL_HANDLE;
++			if ( g_device.vk.CreateShaderModule( g_device.device(), &moduleInfo, nullptr, &module ) != VK_SUCCESS )
++				return VK_NULL_HANDLE;
++			VkComputePipelineCreateInfo info = { VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO };
++			info.stage = { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, nullptr, 0, VK_SHADER_STAGE_COMPUTE_BIT, module, "main" };
++			info.layout = g_npu.pipelineLayout;
++			VkPipeline pipeline = VK_NULL_HANDLE;
++			if ( g_device.vk.CreateComputePipelines( g_device.device(), VK_NULL_HANDLE, 1, &info, nullptr, &pipeline ) != VK_SUCCESS )
++				pipeline = VK_NULL_HANDLE;
++			auto pfnDestroy = (PFN_vkDestroyShaderModule)g_device.vk.GetDeviceProcAddr( g_device.device(), "vkDestroyShaderModule" );
++			if ( pfnDestroy )
++				pfnDestroy( g_device.device(), module, nullptr );
++			return pipeline;
++		}
++
++		bool CreateLayouts()
++		{
++			VkDescriptorSetLayoutBinding bindings[] = {
++				{ 0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_COMPUTE_BIT },
++				{ 1, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_COMPUTE_BIT },
++				{ 2, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT },
++				{ 3, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT },
++			};
++			VkDescriptorSetLayoutCreateInfo setInfo = { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO, nullptr, 0, 4, bindings };
++			if ( g_device.vk.CreateDescriptorSetLayout( g_device.device(), &setInfo, nullptr, &g_npu.setLayout ) != VK_SUCCESS )
++				return false;
++			VkPushConstantRange push = { VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof( PushData_t ) };
++			VkPipelineLayoutCreateInfo layoutInfo = { VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, nullptr, 0, 1, &g_npu.setLayout, 1, &push };
++			if ( g_device.vk.CreatePipelineLayout( g_device.device(), &layoutInfo, nullptr, &g_npu.pipelineLayout ) != VK_SUCCESS )
++				return false;
++			VkDescriptorPoolSize sizes[] = {
++				{ VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 4 * kPassCount },
++				{ VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 2 * kPassCount },
++				{ VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 2 * kPassCount },
++			};
++			VkDescriptorPoolCreateInfo poolInfo = { VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO, nullptr, 0, 2 * kPassCount, 3, sizes };
++			if ( g_device.vk.CreateDescriptorPool( g_device.device(), &poolInfo, nullptr, &g_npu.descriptorPool ) != VK_SUCCESS )
++				return false;
++			VkDescriptorSetLayout layouts[ 2 * kPassCount ];
++			for ( VkDescriptorSetLayout &l : layouts )
++				l = g_npu.setLayout;
++			VkDescriptorSetAllocateInfo allocInfo = { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO, nullptr, g_npu.descriptorPool, 2 * kPassCount, layouts };
++			return g_device.vk.AllocateDescriptorSets( g_device.device(), &allocInfo, &g_npu.sets[ 0 ][ 0 ] ) == VK_SUCCESS;
++		}
++
++		bool EnsureVulkan()
++		{
++			if ( g_npu.bVkReady )
++				return true;
++			if ( !CreateLayouts() )
++				return false;
++			g_npu.pipelines[ kCopy ] = CreatePipeline( cs_npu_fg_copy, sizeof( cs_npu_fg_copy ) );
++			g_npu.pipelines[ kPack ] = CreatePipeline( cs_npu_fg_pack, sizeof( cs_npu_fg_pack ) );
++			g_npu.pipelines[ kWarp ] = CreatePipeline( cs_npu_fg_warp, sizeof( cs_npu_fg_warp ) );
++			for ( VkPipeline p : g_npu.pipelines )
++				if ( p == VK_NULL_HANDLE )
++					return false;
++			g_npu.pTimeline = g_device.CreateTimelineSemaphore( 0 );
++			if ( !g_npu.pTimeline )
++				return false;
++			g_npu.bVkReady = true;
++			return true;
++		}
++
++		bool CreateImages( uint32_t uWidth, uint32_t uHeight )
++		{
++			CVulkanTexture::createFlags flags;
++			flags.bSampled = true;
++			flags.bStorage = true;
++			for ( auto *pImage : { &g_npu.copies[ 0 ], &g_npu.copies[ 1 ], &g_npu.interp } )
++			{
++				*pImage = new CVulkanTexture();
++				if ( !( *pImage )->BInit( uWidth, uHeight, 1u, DRM_FORMAT_ARGB8888, flags ) )
++				{
++					npu_log.errorf( "cannot allocate %ux%u images", uWidth, uHeight );
++					*pImage = nullptr;
++					return false;
++				}
++			}
++			return true;
++		}
++
++		void ReleaseBuffer( ImportedBuffer_t &b )
++		{
++			if ( b.buffer )
++				g_device.vk.DestroyBuffer( g_device.device(), b.buffer, nullptr );
++			if ( b.memory )
++				g_device.vk.FreeMemory( g_device.device(), b.memory, nullptr );
++			b = {};
++		}
++
++		// Imports one of npud's dma-bufs as a storage buffer. Takes ownership of nFd.
++		bool ImportBuffer( int nFd, VkDeviceSize ulSize, VkDeviceSize ulAlloc, ImportedBuffer_t &b )
++		{
++			auto pfnFdProps = (PFN_vkGetMemoryFdPropertiesKHR)g_device.vk.GetDeviceProcAddr( g_device.device(), "vkGetMemoryFdPropertiesKHR" );
++			VkExternalMemoryBufferCreateInfo ext = { VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_BUFFER_CREATE_INFO, nullptr, VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT };
++			VkBufferCreateInfo info = { VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, &ext, 0, ulSize, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT };
++			if ( !pfnFdProps || g_device.vk.CreateBuffer( g_device.device(), &info, nullptr, &b.buffer ) != VK_SUCCESS )
++			{
++				close( nFd );
++				return false;
++			}
++			b.size = ulSize;
++			VkMemoryRequirements req;
++			g_device.vk.GetBufferMemoryRequirements( g_device.device(), b.buffer, &req );
++			VkMemoryFdPropertiesKHR fdProps = { VK_STRUCTURE_TYPE_MEMORY_FD_PROPERTIES_KHR };
++			pfnFdProps( g_device.device(), VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT, nFd, &fdProps );
++			uint32_t uBits = req.memoryTypeBits & fdProps.memoryTypeBits;
++			if ( !uBits )
++			{
++				close( nFd );
++				return false;
++			}
++			VkImportMemoryFdInfoKHR import = { VK_STRUCTURE_TYPE_IMPORT_MEMORY_FD_INFO_KHR, nullptr, VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT, nFd };
++			VkMemoryAllocateInfo alloc = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, &import, std::max( ulAlloc, req.size ), uint32_t( __builtin_ctz( uBits ) ) };
++			if ( g_device.vk.AllocateMemory( g_device.device(), &alloc, nullptr, &b.memory ) != VK_SUCCESS )
++			{
++				close( nFd );
++				return false;
++			}
++			return g_device.vk.BindBufferMemory( g_device.device(), b.buffer, b.memory, 0 ) == VK_SUCCESS;
++		}
++
++		void StartSession( uint64_t ulNowNs )
++		{
++			g_npu.eSession = SessionState::Starting;
++			uint32_t uW = g_npu.uFlowWidth, uH = g_npu.uFlowHeight;
++			npu_log.infof( "starting npud FG session, flow %ux%u for %ux%u frames", uW, uH, g_npu.uWidth, g_npu.uHeight );
++			std::thread( [ uW, uH ]
++			{
++				auto pSession = std::make_unique<CNpudFgSession>();
++				int nErr = pSession->Init( uW, uH );
++				std::lock_guard lock( g_npu.mu );
++				g_npu.nSessionError = nErr;
++				if ( nErr == 0 )
++				{
++					g_npu.pSession = std::move( pSession );
++					g_npu.eSession = SessionState::Ready;
++				}
++				else
++					g_npu.eSession = SessionState::Failed;
++			} ).detach();
++			g_npu.ulRetryAtNs = ulNowNs + 30'000'000'000ull;
++		}
++
++		void DropSession()
++		{
++			std::unique_lock lock( g_npu.mu );
++			if ( g_npu.eSession == SessionState::Starting )
++				return; // the thread finishes it; Resize() calls again later
++			// A run in flight uses the session and its buffers.
++			g_npu.cv.wait( lock, [] { return g_npu.eJob != JobState::Running; } );
++			g_npu.eJob = JobState::Idle;
++			g_npu.pSession = nullptr;
++			ReleaseBuffer( g_npu.in );
++			ReleaseBuffer( g_npu.out );
++			g_npu.bSessionImported = false;
++			g_npu.eSession = SessionState::Idle;
++		}
++
++		// True when a session for the current size is ready and imported.
++		bool SessionReady( uint64_t ulNowNs )
++		{
++			SessionState e = g_npu.eSession;
++			if ( e == SessionState::Idle || ( e == SessionState::Failed && ulNowNs >= g_npu.ulRetryAtNs ) )
++			{
++				StartSession( ulNowNs );
++				return false;
++			}
++			if ( e == SessionState::Failed && g_npu.nSessionError )
++			{
++				const int nErr = g_npu.nSessionError;
++				npu_log.errorf( "npud FG session failed: %s%s; frames are shown plain, retry in 30 s",
++					strerror( -nErr ),
++					nErr == -ENOENT ? " (npud not running, or no RIFE weights in /var/lib/npud)" :
++					nErr == -EPERM ? " (a sandbox blocks npud's abstract socket; give npud /run/npud/socket)" :
++					nErr == -ECONNREFUSED ? " (npud not running)" : "" );
++				g_npu.nSessionError = 0;
++			}
++			if ( e != SessionState::Ready )
++				return false;
++			if ( g_npu.bSessionImported )
++				return true;
++			CNpudFgSession *s = g_npu.pSession.get();
++			npu_log.infof( "npud FG session ready (npud prepare %.0f ms)", s->PrepareNs() / 1e6 );
++			if ( !ImportBuffer( dup( s->InFd() ), s->InBytes(), s->InAlloc(), g_npu.in ) ||
++			     !ImportBuffer( dup( s->OutFd() ), s->OutBytes(), s->OutAlloc(), g_npu.out ) )
++			{
++				npu_log.errorf( "cannot import npud tensors into Vulkan; interpolation off" );
++				g_npu.bEnabled = false;
++				return false;
++			}
++			g_npu.bSessionImported = true;
++			return true;
++		}
++
++		void WriteSet( Pass ePass, CVulkanTexture *pPrev, CVulkanTexture *pCur, CVulkanTexture *pDst, const ImportedBuffer_t &buf )
++		{
++			VkSampler sampler = g_device.sampler( SamplerState() );
++			VkDescriptorImageInfo prev = { sampler, pPrev->linearView(), VK_IMAGE_LAYOUT_GENERAL };
++			VkDescriptorImageInfo cur = { sampler, pCur->linearView(), VK_IMAGE_LAYOUT_GENERAL };
++			VkDescriptorImageInfo dst = { VK_NULL_HANDLE, pDst->linearView(), VK_IMAGE_LAYOUT_GENERAL };
++			VkDescriptorBufferInfo bufInfo = { buf.buffer, 0, VK_WHOLE_SIZE };
++			VkDescriptorSet set = g_npu.sets[ g_npu.uSet ][ ePass ];
++			VkWriteDescriptorSet writes[] = {
++				{ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, nullptr, set, 0, 0, 1, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, &prev },
++				{ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, nullptr, set, 1, 0, 1, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, &cur },
++				{ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, nullptr, set, 2, 0, 1, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, &dst },
++				{ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, nullptr, set, 3, 0, 1, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, nullptr, &bufInfo },
++			};
++			// Before a session exists the copy pass has no buffer; it does not use one.
++			g_device.vk.UpdateDescriptorSets( g_device.device(), buf.buffer ? 4 : 3, writes, 0, nullptr );
++		}
++
++		void Dispatch( VkCommandBuffer cmd, Pass ePass, uint32_t uX, uint32_t uY )
++		{
++			PushData_t push = { g_npu.uWidth, g_npu.uHeight, g_npu.uFlowWidth, g_npu.uFlowHeight };
++			g_device.vk.CmdBindPipeline( cmd, VK_PIPELINE_BIND_POINT_COMPUTE, g_npu.pipelines[ ePass ] );
++			g_device.vk.CmdBindDescriptorSets( cmd, VK_PIPELINE_BIND_POINT_COMPUTE, g_npu.pipelineLayout, 0, 1, &g_npu.sets[ g_npu.uSet ][ ePass ], 0, nullptr );
++			g_device.vk.CmdPushConstants( cmd, g_npu.pipelineLayout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof( push ), &push );
++			g_device.vk.CmdDispatch( cmd, ( uX + 7 ) / 8, ( uY + 7 ) / 8, 1 );
++		}
++
++		// Copies the game frame into the next "previous" image and, when bPack,
++		// packs prev and cur into npud's input tensor. Does not wait: when bPack,
++		// the timeline point it returns signals the end of the pack.
++		uint64_t CopyAndPack( CVulkanTexture *pCur, bool bPack )
++		{
++			CVulkanTexture *pPrev = g_npu.copies[ g_npu.uPrev ].get();
++			CVulkanTexture *pNext = g_npu.copies[ g_npu.uPrev ^ 1u ].get();
++			auto cmdBuffer = g_device.commandBuffer();
++			VkCommandBuffer cmd = cmdBuffer->rawBuffer();
++			cmdBuffer->prepareSrcImage( pCur );
++			cmdBuffer->prepareSrcImage( pPrev );
++			cmdBuffer->prepareDestImage( pNext );
++			cmdBuffer->insertBarrier();
++			GlobalBarrier( cmd, VK_ACCESS_MEMORY_WRITE_BIT | VK_ACCESS_HOST_WRITE_BIT, VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT );
++			WriteSet( kCopy, pPrev, pCur, pNext, g_npu.in );
++			Dispatch( cmd, kCopy, g_npu.uWidth, g_npu.uHeight );
++			if ( bPack )
++			{
++				WriteSet( kPack, pPrev, pCur, pNext, g_npu.in );
++				Dispatch( cmd, kPack, g_npu.uFlowWidth / 2, g_npu.uFlowHeight );
++			}
++			GlobalBarrier( cmd, VK_ACCESS_SHADER_WRITE_BIT, VK_ACCESS_HOST_READ_BIT | VK_ACCESS_SHADER_READ_BIT );
++			cmdBuffer->markDirty( pNext );
++			uint64_t ulPoint = 0;
++			if ( bPack )
++			{
++				ulPoint = ++g_npu.ulTimelinePoint;
++				cmdBuffer->AddSignal( g_npu.pTimeline, ulPoint );
++			}
++			g_device.submit( std::move( cmdBuffer ) );
++			return ulPoint;
++		}
++
++		// Builds the interpolated frame from npud's output. Does not wait: the
++		// composite comes after it on the same queue, behind its final barrier.
++		void Warp( CVulkanTexture *pCur, uint32_t uPrev )
++		{
++			CVulkanTexture *pPrev = g_npu.copies[ uPrev ].get();
++			CVulkanTexture *pDst = g_npu.interp.get();
++			auto cmdBuffer = g_device.commandBuffer();
++			VkCommandBuffer cmd = cmdBuffer->rawBuffer();
++			cmdBuffer->prepareSrcImage( pCur );
++			cmdBuffer->prepareSrcImage( pPrev );
++			cmdBuffer->prepareDestImage( pDst );
++			cmdBuffer->insertBarrier();
++			GlobalBarrier( cmd, VK_ACCESS_MEMORY_WRITE_BIT | VK_ACCESS_HOST_WRITE_BIT, VK_ACCESS_MEMORY_READ_BIT );
++			WriteSet( kWarp, pPrev, pCur, pDst, g_npu.out );
++			Dispatch( cmd, kWarp, g_npu.uWidth, g_npu.uHeight );
++			GlobalBarrier( cmd, VK_ACCESS_SHADER_WRITE_BIT, VK_ACCESS_SHADER_READ_BIT );
++			cmdBuffer->markDirty( pDst );
++			g_device.submit( std::move( cmdBuffer ) );
++		}
++
++		void WorkerMain()
++		{
++			std::unique_lock lock( g_npu.mu );
++			for ( ;; )
++			{
++				g_npu.cv.wait( lock, [] { return g_npu.eJob == JobState::Running; } );
++				Job_t job = g_npu.job;
++				CNpudFgSession *pSession = g_npu.pSession.get();
++				lock.unlock();
++
++				const uint64_t ulT0 = get_time_in_nanos();
++				VkSemaphoreWaitInfo waitInfo = { VK_STRUCTURE_TYPE_SEMAPHORE_WAIT_INFO, nullptr, 0, 1, &g_npu.pTimeline->pVkSemaphore, &job.ulPoint };
++				const uint64_t ulTimeout = job.ulDeadlineNs > ulT0 ? job.ulDeadlineNs - ulT0 : 0;
++				VkResult res = g_device.vk.WaitSemaphores( g_device.device(), &waitInfo, ulTimeout );
++				const uint64_t ulT1 = get_time_in_nanos();
++				if ( res != VK_SUCCESS )
++					job.eResult = CNpudFgSession::RunResult::Late;
++				else
++					job.eResult = pSession->Run( job.ulDeadlineNs, &job.ulExecNs );
++				const uint64_t ulT2 = get_time_in_nanos();
++				job.ulGpuNs = ulT1 - ulT0;
++				job.ulNpuNs = ulT2 - ulT1;
++
++				lock.lock();
++				g_npu.job = job;
++				g_npu.eJob = JobState::Done;
++				g_npu.cv.notify_all();
++			}
++		}
++
++		void StartJob( uint64_t ulPoint, uint64_t ulDeadlineNs, uint32_t uPrev )
++		{
++			std::lock_guard lock( g_npu.mu );
++			if ( !g_npu.worker.joinable() )
++				g_npu.worker = std::thread( WorkerMain );
++			g_npu.job = {};
++			g_npu.job.ulPoint = ulPoint;
++			g_npu.job.ulDeadlineNs = ulDeadlineNs;
++			g_npu.job.uPrev = uPrev;
++			g_npu.eJob = JobState::Running;
++			g_npu.cv.notify_all();
++		}
++
++		bool JobRunning()
++		{
++			std::lock_guard lock( g_npu.mu );
++			return g_npu.eJob == JobState::Running;
++		}
++
++		// Waits for the job until its deadline. Returns the job when it is done.
++		std::optional<Job_t> FinishJob()
++		{
++			std::unique_lock lock( g_npu.mu );
++			if ( g_npu.eJob == JobState::Idle )
++				return std::nullopt;
++			const uint64_t ulNow = get_time_in_nanos();
++			if ( g_npu.eJob == JobState::Running && g_npu.job.ulDeadlineNs > ulNow )
++				g_npu.cv.wait_for( lock, std::chrono::nanoseconds( g_npu.job.ulDeadlineNs - ulNow ),
++					[] { return g_npu.eJob != JobState::Running; } );
++			if ( g_npu.eJob != JobState::Done )
++				return std::nullopt;   // still running: it ends on its own; the frame is shown plain
++			g_npu.eJob = JobState::Idle;
++			return g_npu.job;
++		}
++
++		// Resets state for a new frame size; npud needs a session per flow size.
++		bool Resize( uint32_t uWidth, uint32_t uHeight )
++		{
++			g_npu.policy.Reset();
++			DropSession();
++			if ( g_npu.eSession == SessionState::Starting )
++				return false;
++			g_npu.uWidth = uWidth;
++			g_npu.uHeight = uHeight;
++			ChooseFlowSize( uWidth, uHeight, &g_npu.uFlowWidth, &g_npu.uFlowHeight );
++			return CreateImages( uWidth, uHeight );
++		}
++
++		void NoteGap( uint64_t ulNowNs )
++		{
++			if ( g_npu.ulLastPaintNs )
++			{
++				const uint64_t ulGap = ulNowNs - g_npu.ulLastPaintNs;
++				Window_t &w = g_npu.window;
++				if ( w.uGapCount < std::size( w.uGaps ) )
++					w.uGaps[ w.uGapCount++ ] = uint16_t( std::min<uint64_t>( ulGap / 100'000ull, 65535 ) );
++				if ( ulGap > VblankPeriodNs() * 3 / 2 )
++					w.uLongGaps++;
++			}
++			g_npu.ulLastPaintNs = ulNowNs;
++		}
++
++		void MaybeLog( uint64_t ulNowNs )
++		{
++			if ( g_npu.policy.TakeChanged() )
++				npu_log.infof( g_npu.policy.Engaged() ? "engaged: game frames every second vblank" : "disengaged: frames shown as they are" );
++			Window_t &w = g_npu.window;
++			if ( !w.ulStartNs )
++				w.ulStartNs = ulNowNs;
++			if ( ulNowNs - w.ulStartNs < 10'000'000'000ull )
++				return;
++			const NpuInterpCounters &c = g_npu.policy.Counters();
++			std::sort( w.uGaps, w.uGaps + w.uGapCount );
++			auto Pct = [&w]( uint32_t uPct ) { return w.uGapCount ? w.uGaps[ ( w.uGapCount - 1 ) * uPct / 100 ] / 10.0 : 0.0; };
++			npu_log.infof( "%s: interpolated %lu, missed %lu, unavailable %lu, passthrough %lu; "
++				"last 10 s: shown %u, npu %.2f ms avg %.2f max, gpu %.2f ms avg, real frame %.1f ms later than without; "
++				"%u paints, gap p50 %.1f p95 %.1f p99 %.1f ms, %u over 1.5 vblanks",
++				g_npu.policy.Engaged() ? "engaged" : "idle",
++				(unsigned long)c.ulInterpolated, (unsigned long)c.ulMissed, (unsigned long)c.ulUnavailable, (unsigned long)c.ulPassthrough,
++				w.uShown, w.uRuns ? w.flNpuMsSum / w.uRuns : 0.0, w.flNpuMsMax, w.uRuns ? w.flGpuMsSum / w.uRuns : 0.0,
++				w.uDelays ? w.flDelayMsSum / w.uDelays : 0.0, w.uGapCount, Pct( 50 ), Pct( 95 ), Pct( 99 ), w.uLongGaps );
++			w = {};
++			w.ulStartNs = ulNowNs;
++		}
++
++		// Engaged new frame: copy, pack and start the npud run. Returns true when
++		// a run started; NpuInterpProcess() warps when the paint comes.
++		bool StartInterpolation( CVulkanTexture *pCur, uint64_t ulNowNs, uint64_t ulDeadlineNs )
++		{
++			if ( !SessionReady( ulNowNs ) )
++			{
++				g_npu.policy.OnUnavailable();
++				CopyAndPack( pCur, false );
++				return false;
++			}
++			if ( JobRunning() )
++			{
++				// The last run is still in npud and reads the input tensor.
++				g_npu.policy.OnRunResult( false, ulNowNs );
++				CopyAndPack( pCur, false );
++				if ( g_npu.bTrace )
++					npu_log.infof( "previous run still busy; frame shown plain" );
++				return false;
++			}
++			const uint32_t uPrev = g_npu.uPrev;
++			const uint64_t ulPoint = CopyAndPack( pCur, true );
++			StartJob( ulPoint, ulDeadlineNs, uPrev );
++			return true;
++		}
++
++		void CheckEnabled()
++		{
++			if ( g_npu.bChecked )
++				return;
++			g_npu.bChecked = true;
++			const char *pszEnv = getenv( "GAMESCOPE_NPU_INTERPOLATE" );
++			g_npu.bEnabled = g_bNpuInterpolate || ( pszEnv && !strcmp( pszEnv, "1" ) );
++			const char *pszTrace = getenv( "GAMESCOPE_NPU_INTERPOLATE_TRACE" );
++			g_npu.bTrace = pszTrace && !strcmp( pszTrace, "1" );
++			if ( g_npu.bEnabled )
++				npu_log.infof( "NPU frame interpolation on (30 to 60 fps through npud)" );
++		}
++	}
++
++	void NpuInterpOnCommit( const gamescope::Rc<CVulkanTexture> &pTex, bool bVblank, uint64_t ulLastWakeNs )
++	{
++		CheckEnabled();
++		if ( !g_npu.bEnabled || !pTex || pTex.get() == g_npu.pLastTex )
++			return;
++		g_npu.pLastTex = pTex.get();
++		if ( !Eligible( pTex.get() ) )
++		{
++			g_npu.policy.Reset();
++			return;
++		}
++
++		const uint64_t ulNowNs = get_time_in_nanos();
++		const uint64_t ulPeriod = VblankPeriodNs();
++		if ( pTex->width() != g_npu.uWidth || pTex->height() != g_npu.uHeight || !g_npu.copies[ 0 ] )
++		{
++			if ( !EnsureVulkan() )
++			{
++				npu_log.errorf( "cannot create Vulkan pipelines; interpolation off" );
++				g_npu.bEnabled = false;
++				return;
++			}
++			if ( !Resize( pTex->width(), pTex->height() ) )
++				return;
++		}
++
++		CNpuInterpPolicy::Decision d = g_npu.policy.OnFrame( ulNowNs, ulPeriod );
++		g_npu.pReadyTex = nullptr;
++		g_npu.bReadyShown = false;
++		g_npu.uSet ^= 1u;
++		if ( d.bInterpolate )
++		{
++			// The paint that would show this frame waits for the run until 65% of
++			// the vblank period after its wake-up; the composite and the host
++			// compositor need the rest. Gamescope's vblank timer sees the longer
++			// paint and wakes earlier. A frame latched in the vblank iteration
++			// itself is painted now.
++			const uint64_t ulPaintWake = bVblank ? std::min( ulNowNs, ulLastWakeNs ? ulLastWakeNs : ulNowNs ) : ulLastWakeNs + ulPeriod;
++			const uint64_t ulDeadline = std::max( ulPaintWake, ulNowNs ) + ulPeriod * 65 / 100;
++			if ( StartInterpolation( pTex.get(), ulNowNs, ulDeadline ) )
++				g_npu.pReadyTex = pTex.get();
++			g_npu.uPrev ^= 1u;
++		}
++		else if ( d.bCopyFrame )
++		{
++			CopyAndPack( pTex.get(), false );
++			g_npu.uPrev ^= 1u;
++		}
++		if ( g_npu.bTrace )
++			npu_log.infof( "frame at %.2f ms%s: engaged %d interpolate %d copy %d ready %d", ulNowNs / 1e6,
++				bVblank ? " (vblank)" : "", g_npu.policy.Engaged(), d.bInterpolate, d.bCopyFrame, g_npu.pReadyTex != nullptr );
++		MaybeLog( ulNowNs );
++	}
++
++	void NpuInterpProcess( FrameInfo_t *pFrameInfo )
++	{
++		if ( !g_npu.bEnabled )
++			return;
++		const uint64_t ulNowNs = get_time_in_nanos();
++		NoteGap( ulNowNs );
++		if ( g_npu.bTrace )
++			npu_log.infof( "paint at %.2f ms: layer %p ready %p shown %d", ulNowNs / 1e6,
++				pFrameInfo->layers.count() ? (void *)pFrameInfo->layers.get( 0 ).tex.get() : nullptr, (const void *)g_npu.pReadyTex, g_npu.bReadyShown );
++		if ( !g_npu.pReadyTex || pFrameInfo->layers.count() == 0 )
++			return;
++		FrameInfo_t::Layer_t &layer = pFrameInfo->layers.get( 0 );
++		if ( layer.tex.get() != g_npu.pReadyTex )
++			return;
++		if ( !g_npu.bReadyShown )
++		{
++			// First paint of the new frame: show the interpolated one instead.
++			// Plain Gamescope would show the real frame at this paint.
++			g_npu.ulArrivalPaintNs = ulNowNs;
++			g_npu.bReadyShown = true;
++			std::optional<Job_t> job = FinishJob();
++			if ( !job || job->eResult != CNpudFgSession::RunResult::Done )
++			{
++				g_npu.policy.OnRunResult( false, ulNowNs );
++				g_npu.pReadyTex = nullptr;
++				if ( g_npu.bTrace )
++					npu_log.infof( "run %s at the paint; frame shown plain", !job ? "not finished" :
++						job->eResult == CNpudFgSession::RunResult::Late ? "late" : "failed" );
++				return;
++			}
++			Warp( layer.tex.get(), job->uPrev );
++			g_npu.policy.OnRunResult( true, ulNowNs );
++			Window_t &w = g_npu.window;
++			w.uRuns++;
++			w.flNpuMsSum += job->ulNpuNs / 1e6;
++			w.flNpuMsMax = std::max( w.flNpuMsMax, job->ulNpuNs / 1e6 );
++			w.flGpuMsSum += job->ulGpuNs / 1e6;
++			if ( g_npu.bTrace )
++				npu_log.infof( "interpolated: pack wait %.2f, npu %.2f (exec %.2f) ms; paint waited %.2f ms",
++					job->ulGpuNs / 1e6, job->ulNpuNs / 1e6, job->ulExecNs / 1e6, ( get_time_in_nanos() - ulNowNs ) / 1e6 );
++			layer.tex = g_npu.interp;
++			g_npu.ulInterpPaintNs = ulNowNs;
++			g_npu.policy.OnInterpolatedShown( ulNowNs );
++			g_npu.window.uShown++;
++			return;
++		}
++		// The real frame after the interpolated one: its added latency is the
++		// time since the paint that would have shown it.
++		g_npu.window.flDelayMsSum += ( ulNowNs - g_npu.ulArrivalPaintNs ) / 1e6;
++		g_npu.window.uDelays++;
++		g_npu.pReadyTex = nullptr;
++		g_npu.policy.OnRealFramePainted();
++	}
++
++	bool NpuInterpWantsRepaint()
++	{
++		return g_npu.bEnabled && g_npu.policy.WantsRepaint( get_time_in_nanos() );
++	}
++}
+diff --git a/src/npu_interp.hpp b/src/npu_interp.hpp
+new file mode 100644
+index 0000000..3c70424
+--- /dev/null
++++ b/src/npu_interp.hpp
+@@ -0,0 +1,29 @@
++// Frame interpolation on the NPU through Phonewave's npud (RIFE, INIT_FG).
++// Off unless --npu-interpolate or GAMESCOPE_NPU_INTERPOLATE=1. Engages only
++// while the game's frames arrive every second vblank (about 30 fps at 60 Hz):
++// it shows a frame interpolated between the previous and the new game frame,
++// then the new frame one vblank later. Without npud, its weights, or a run in
++// time, the frame is shown as it is.
++#pragma once
++
++#include <cstdint>
++
++#include "rc.h"
++
++struct FrameInfo_t;
++class CVulkanTexture;
++
++extern bool g_bNpuInterpolate;
++
++namespace gamescope
++{
++	// Called from the main loop with the focused window's newest done commit,
++	// before the paint decision. A new frame starts the interpolation at once,
++	// so the result is ready by the paint. bVblank: this iteration paints now;
++	// ulLastWakeNs: when the last vblank iteration was scheduled to wake.
++	void NpuInterpOnCommit( const gamescope::Rc<CVulkanTexture> &pTex, bool bVblank, uint64_t ulLastWakeNs );
++	// Called by paint_all() before Present(). May replace layer 0's texture.
++	void NpuInterpProcess( FrameInfo_t *pFrameInfo );
++	// True when the real frame after an interpolated one is due.
++	bool NpuInterpWantsRepaint();
++}
+diff --git a/src/npu_interp_policy.hpp b/src/npu_interp_policy.hpp
+new file mode 100644
+index 0000000..7c933a2
+--- /dev/null
++++ b/src/npu_interp_policy.hpp
+@@ -0,0 +1,174 @@
++// When to interpolate: a pure state machine with no Vulkan or npud, so it can
++// be tested on its own (plugins/gamescope/tests/npu-interp-policy.cpp in Korri).
++//
++// Gamescope calls OnFrame() when the focused window's newest done commit is a
++// new frame, with the time and the output's vblank period. Commit intervals
++// jitter by up to a vblank (a frame latched late, the next one early), so the
++// policy looks at means: it engages when the mean of the last kEngageFrames
++// intervals is about two vblank periods (30 fps on a 60 Hz output), and
++// disengages when the mean of the last kFastFrames drops below kFastRatio
++// (the game runs faster) or rises above kSlowRatio (it stalls). A run that
++// misses its slot counts as a miss; kMaxMisses misses in a row pause
++// interpolation for kCooldownNs.
++#pragma once
++
++#include <cstdint>
++
++namespace gamescope
++{
++	struct NpuInterpCounters
++	{
++		uint64_t ulInterpolated = 0;     // interpolated frames shown
++		uint64_t ulMissed = 0;           // runs that missed their slot (frame shown plain)
++		uint64_t ulUnavailable = 0;      // engaged frames shown plain: npud or weights missing
++		uint64_t ulPassthrough = 0;      // new frames while not engaged
++	};
++
++	class CNpuInterpPolicy
++	{
++	public:
++		static constexpr uint32_t kEngageFrames = 8;
++		static constexpr uint32_t kFastFrames = 4;
++		static constexpr uint32_t kMaxMisses = 3;
++		static constexpr uint64_t kCooldownNs = 5'000'000'000ull;
++		// Mean interval, in output vblank periods, that counts as half rate.
++		static constexpr double kMinRatio = 1.7;
++		static constexpr double kMaxRatio = 2.3;
++		// Means of the last kFastFrames outside these disengage.
++		static constexpr double kFastRatio = 1.5;
++		static constexpr double kSlowRatio = 2.6;
++		// An interval longer than this (a pause, a loading screen) starts over.
++		static constexpr double kGapRatio = 4.0;
++
++		struct Decision
++		{
++			bool bCopyFrame = false;     // keep a copy of this frame as the next "previous"
++			bool bInterpolate = false;   // show prev->cur interpolated now, the real frame later
++		};
++
++		// A new game frame (commit) arrived at ulNowNs.
++		Decision OnFrame( uint64_t ulNowNs, uint64_t ulVblankPeriodNs )
++		{
++			Decision d;
++			const uint64_t ulInterval = m_ulLastFrameNs ? ulNowNs - m_ulLastFrameNs : 0;
++			m_ulLastFrameNs = ulNowNs;
++			const double flRatio = ulVblankPeriodNs ? double( ulInterval ) / double( ulVblankPeriodNs ) : 0.0;
++
++			if ( !ulInterval || flRatio > kGapRatio )
++				m_uCount = 0;
++			else
++			{
++				m_flRatios[ m_uNext ] = flRatio;
++				m_uNext = ( m_uNext + 1 ) % kEngageFrames;
++				m_uCount = m_uCount < kEngageFrames ? m_uCount + 1 : kEngageFrames;
++			}
++
++			const bool bWasEngaged = m_bEngaged;
++			if ( m_uCount < kFastFrames )
++				m_bEngaged = false;
++			else if ( m_bEngaged )
++			{
++				const double flRecent = MeanOfLast( kFastFrames );
++				m_bEngaged = flRecent >= kFastRatio && flRecent <= kSlowRatio;
++			}
++			else if ( m_uCount == kEngageFrames )
++			{
++				const double flMean = MeanOfLast( kEngageFrames );
++				m_bEngaged = flMean >= kMinRatio && flMean <= kMaxRatio;
++			}
++			if ( m_bEngaged != bWasEngaged )
++				m_bChanged = true;
++
++			// Keep the previous frame once the cadence looks like half rate, so the
++			// first engaged frame already has one. At full rate nothing is copied.
++			d.bCopyFrame = m_bEngaged || ( m_uCount >= kFastFrames && MeanOfLast( kFastFrames ) >= kFastRatio );
++			const bool bCooling = ulNowNs < m_ulCooldownUntilNs;
++			d.bInterpolate = m_bEngaged && m_bHavePrev && !bCooling;
++			if ( !m_bEngaged )
++				m_counters.ulPassthrough++;
++			m_bHavePrev = d.bCopyFrame;
++			m_ulInterval = ulInterval;
++			m_ulPeriod = ulVblankPeriodNs;
++			m_ulRealDueNs = 0;
++			return d;
++		}
++
++		// The interpolated frame was painted at ulNowNs: the real frame is due
++		// half a game frame later, at the next vblank at 30 fps on 60 Hz.
++		void OnInterpolatedShown( uint64_t ulNowNs )
++		{
++			m_ulRealDueNs = ulNowNs + m_ulInterval / 2 - m_ulPeriod / 4;
++		}
++
++		// After an interpolated frame, the real frame is due half a game frame later.
++		bool WantsRepaint( uint64_t ulNowNs ) const
++		{
++			return m_ulRealDueNs && ulNowNs >= m_ulRealDueNs;
++		}
++		void OnRealFramePainted() { m_ulRealDueNs = 0; }
++
++		void OnRunResult( bool bInTime, uint64_t ulNowNs )
++		{
++			if ( bInTime )
++			{
++				m_counters.ulInterpolated++;
++				m_uMissRun = 0;
++				return;
++			}
++			m_counters.ulMissed++;
++			m_ulRealDueNs = 0;
++			if ( ++m_uMissRun >= kMaxMisses )
++			{
++				m_ulCooldownUntilNs = ulNowNs + kCooldownNs;
++				m_uMissRun = 0;
++			}
++		}
++
++		// Engaged, but npud cannot run: the frame is shown plain.
++		void OnUnavailable()
++		{
++			m_counters.ulUnavailable++;
++			m_ulRealDueNs = 0;
++		}
++
++		void Reset()
++		{
++			m_ulLastFrameNs = 0;
++			m_uCount = 0;
++			m_bHavePrev = false;
++			m_ulRealDueNs = 0;
++			if ( m_bEngaged )
++				m_bChanged = true;
++			m_bEngaged = false;
++		}
++
++		bool Engaged() const { return m_bEngaged; }
++		// True once after each engage or disengage, for a log line.
++		bool TakeChanged() { bool b = m_bChanged; m_bChanged = false; return b; }
++		bool Cooling( uint64_t ulNowNs ) const { return ulNowNs < m_ulCooldownUntilNs; }
++		const NpuInterpCounters &Counters() const { return m_counters; }
++
++	private:
++		double MeanOfLast( uint32_t uN ) const
++		{
++			double flSum = 0.0;
++			for ( uint32_t i = 1; i <= uN; i++ )
++				flSum += m_flRatios[ ( m_uNext + kEngageFrames - i ) % kEngageFrames ];
++			return flSum / uN;
++		}
++
++		uint64_t m_ulLastFrameNs = 0;
++		double m_flRatios[ kEngageFrames ] = {};
++		uint32_t m_uNext = 0;
++		uint32_t m_uCount = 0;
++		uint32_t m_uMissRun = 0;
++		bool m_bEngaged = false;
++		bool m_bChanged = false;
++		bool m_bHavePrev = false;
++		uint64_t m_ulRealDueNs = 0;
++		uint64_t m_ulInterval = 0;
++		uint64_t m_ulPeriod = 0;
++		uint64_t m_ulCooldownUntilNs = 0;
++		NpuInterpCounters m_counters;
++	};
++}
+diff --git a/src/npud-proto.h b/src/npud-proto.h
+new file mode 100644
+index 0000000..f91beeb
+--- /dev/null
++++ b/src/npud-proto.h
+@@ -0,0 +1,90 @@
++/* Vendored unchanged from Phonewave, https://github.com/denialwm/phonewave,
++ * commit b24b025fe929eaddbe7804666b8ef3cd4721c905, services/dsp/npud/npud-proto.h.
++ * Licence (Phonewave LICENSE):
++ *
++ * MIT License
++ *
++ * Copyright (c) 2026 Phonewave contributors
++ *
++ * Permission is hereby granted, free of charge, to any person obtaining a copy
++ * of this software and associated documentation files (the "Software"), to deal
++ * in the Software without restriction, including without limitation the rights
++ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
++ * copies of the Software, and to permit persons to whom the Software is
++ * furnished to do so, subject to the following conditions:
++ *
++ * The above copyright notice and this permission notice shall be included in all
++ * copies or substantial portions of the Software.
++ *
++ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
++ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
++ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
++ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
++ * SOFTWARE.
++ */
++/* Shared wire protocol between npud (Phonewave) and clients
++ * (denial-ffx Vulkan layer, test tools, future NPU services).
++ *
++ * Transport: abstract AF_UNIX SOCK_STREAM socket "\0denial-npud".
++ * All fields are little-endian fixed-width integers (same ABI for
++ * aarch64 and x86_64 clients).
++ */
++#ifndef NPUD_PROTO_H
++#define NPUD_PROTO_H
++
++#include <stdint.h>
++
++#define NPUD_SOCK_NAME         "denial-npud"
++#define NPUD_PROTO_VERSION     2u
++#define NPUD_FSR4_WEIGHTS_SIZE 131072u /* 128 KB FSR4UPSCALER_InitializerBuffer */
++#define NPUD_MAX_SLOTS         8u
++
++enum npud_op {
++	NPUD_OP_PING            = 1, /* probe daemon liveness */
++	NPUD_OP_INIT_FSR4       = 2, /* create 1-slot FSR 4 session (legacy socket RUN) */
++	NPUD_OP_RUN             = 3, /* execute graph on slot 0 over socket */
++	NPUD_OP_INIT_FSR4_STRIP = 4, /* create N-slot FSR 4 strip session + shared-memory doorbell */
++	NPUD_OP_INIT_FG         = 5, /* create 1-slot RIFE v4.22-lite framegen session + doorbell */
++};
++
++struct npud_req {
++	uint32_t op;
++	uint32_t flags; /* INIT_FSR4[_STRIP]: low 24 bits = weights len (0 or 131072), high 8 bits = n_slots */
++	uint32_t tw;    /* tensor width */
++	uint32_t th;    /* tensor height per strip */
++};
++
++/* Response header.
++ * - INIT_FSR4: 2 FDs via SCM_RIGHTS: [0]=tensor_fd, [1]=head_fd.
++ * - INIT_FSR4_STRIP (n_slots = N): 2*N+1 FDs via SCM_RIGHTS:
++ *     [0..N-1]   = tensor_fd[0..N-1] (int8)
++ *     [N..2*N-1] = head_fd[0..N-1]   (int8)
++ *     [2*N]      = doorbell_fd       (4096-byte shared memfd)
++ * - INIT_FG: 3 FDs via SCM_RIGHTS: [0]=in_fd (uint8x6), [1]=out_fd (uint16x5), [2]=doorbell_fd.
++ */
++struct npud_rsp {
++	int32_t  status;       /* 0 on success, negative errno on failure */
++	uint32_t version;      /* NPUD_PROTO_VERSION */
++	uint64_t tensor_bytes; /* logical input bytes per slot */
++	uint64_t head_bytes;   /* logical output bytes per slot */
++	uint64_t alloc_tensor; /* dma-buf allocation size per slot (page aligned) */
++	uint64_t alloc_head;   /* dma-buf allocation size per slot (page aligned) */
++	uint64_t time_ns;      /* INIT: prepare/load ns; RUN: graphExecute ns */
++};
++
++/* Shared 4 KB page for sub-microsecond atomic doorbell IPC (little-endian). */
++struct npud_doorbell {
++	uint32_t req_seq;         /* client increments (release) to kick execution */
++	uint32_t rsp_seq;         /* daemon sets = req_seq (release) when done */
++	uint32_t slot;            /* 0 .. n_slots-1 */
++	uint32_t stop;            /* 1 = client shutting down session */
++	int32_t  status;          /* 0 on success, negative errno on error */
++	uint32_t daemon_sleeping; /* 1 while daemon is in futex_wait(&req_seq) */
++	uint32_t client_sleeping; /* 1 while client is in futex_wait(&rsp_seq) */
++	uint32_t reserved;
++	uint64_t time_ns;         /* pure QnnGraph_execute duration in ns */
++};
++
++#endif /* NPUD_PROTO_H */
+diff --git a/src/npud_client.cpp b/src/npud_client.cpp
+new file mode 100644
+index 0000000..4966111
+--- /dev/null
++++ b/src/npud_client.cpp
+@@ -0,0 +1,191 @@
++#include "npud_client.hpp"
++#include "npud-proto.h"
++
++#include <cerrno>
++#include <cstddef>
++#include <cstdlib>
++#include <cstring>
++#include <ctime>
++#include <initializer_list>
++#include <linux/futex.h>
++#include <sys/mman.h>
++#include <sys/socket.h>
++#include <sys/syscall.h>
++#include <sys/un.h>
++#include <unistd.h>
++
++namespace gamescope
++{
++	static uint64_t MonotonicNs()
++	{
++		timespec ts;
++		clock_gettime( CLOCK_MONOTONIC, &ts );
++		return uint64_t( ts.tv_sec ) * 1'000'000'000ull + uint64_t( ts.tv_nsec );
++	}
++
++	static long Futex( uint32_t *pAddr, int nOp, uint32_t uVal, const timespec *pTimeout )
++	{
++		return syscall( SYS_futex, pAddr, nOp, uVal, pTimeout, nullptr, 0 );
++	}
++
++	static int ConnectAddress( const sockaddr_un &addr, socklen_t uLen )
++	{
++		int nSocket = socket( AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0 );
++		if ( nSocket < 0 )
++			return -errno;
++		if ( connect( nSocket, (const sockaddr *)&addr, uLen ) != 0 )
++		{
++			int nErr = -errno;
++			close( nSocket );
++			return nErr;
++		}
++		return nSocket;
++	}
++
++	// A filesystem socket first: Korri's nested sandbox scopes abstract Unix
++	// sockets with Landlock (EPERM), not paths. GAMESCOPE_NPUD_SOCKET names
++	// it; the default is /run/npud/socket. Then npud's abstract socket.
++	static int ConnectNpud()
++	{
++		const char *pszPath = getenv( "GAMESCOPE_NPUD_SOCKET" );
++		if ( !pszPath || !*pszPath )
++			pszPath = "/run/npud/socket";
++		sockaddr_un addr = {};
++		addr.sun_family = AF_UNIX;
++		int nErr = -ENOENT;
++		if ( strlen( pszPath ) < sizeof( addr.sun_path ) )
++		{
++			strcpy( addr.sun_path, pszPath );
++			int nSocket = ConnectAddress( addr, socklen_t( sizeof( addr ) ) );
++			if ( nSocket >= 0 )
++				return nSocket;
++			nErr = nSocket;
++		}
++		// Abstract socket: a leading NUL byte, then the name.
++		addr = {};
++		addr.sun_family = AF_UNIX;
++		const size_t uNameLen = strlen( NPUD_SOCK_NAME );
++		memcpy( addr.sun_path + 1, NPUD_SOCK_NAME, uNameLen );
++		int nSocket = ConnectAddress( addr, socklen_t( offsetof( sockaddr_un, sun_path ) + 1 + uNameLen ) );
++		// Report the more useful error: EPERM (sandbox) over a missing path.
++		return nSocket >= 0 || nSocket == -EPERM || nErr == -ENOENT ? nSocket : nErr;
++	}
++
++	// Receives the response and up to 3 fds. Returns the number of fds or -errno.
++	static int RecvResponse( int nSocket, npud_rsp *pRsp, int *pFds )
++	{
++		alignas( cmsghdr ) char control[ CMSG_SPACE( 3 * sizeof( int ) ) ] = {};
++		iovec iov = { pRsp, sizeof( *pRsp ) };
++		msghdr msg = {};
++		msg.msg_iov = &iov;
++		msg.msg_iovlen = 1;
++		msg.msg_control = control;
++		msg.msg_controllen = sizeof( control );
++		ssize_t n = recvmsg( nSocket, &msg, MSG_CMSG_CLOEXEC );
++		if ( n != ssize_t( sizeof( *pRsp ) ) )
++			return n < 0 ? -errno : -EPROTO;
++		int nFds = 0;
++		for ( cmsghdr *c = CMSG_FIRSTHDR( &msg ); c; c = CMSG_NXTHDR( &msg, c ) )
++		{
++			if ( c->cmsg_level != SOL_SOCKET || c->cmsg_type != SCM_RIGHTS )
++				continue;
++			size_t uCount = ( c->cmsg_len - CMSG_LEN( 0 ) ) / sizeof( int );
++			for ( size_t i = 0; i < uCount && nFds < 3; i++ )
++				memcpy( &pFds[ nFds++ ], CMSG_DATA( c ) + i * sizeof( int ), sizeof( int ) );
++		}
++		return nFds;
++	}
++
++	int CNpudFgSession::Init( uint32_t uFlowWidth, uint32_t uFlowHeight )
++	{
++		m_nSocket = ConnectNpud();
++		if ( m_nSocket < 0 )
++			return m_nSocket;
++
++		npud_req req = { NPUD_OP_INIT_FG, 0, uFlowWidth, uFlowHeight };
++		if ( send( m_nSocket, &req, sizeof( req ), MSG_NOSIGNAL ) != ssize_t( sizeof( req ) ) )
++			return -errno;
++
++		npud_rsp rsp = {};
++		int fds[ 3 ] = { -1, -1, -1 };
++		int nFds = RecvResponse( m_nSocket, &rsp, fds );
++		if ( nFds < 0 )
++			return nFds;
++		if ( rsp.status < 0 || nFds != 3 || rsp.version != NPUD_PROTO_VERSION )
++		{
++			for ( int i = 0; i < nFds; i++ )
++				close( fds[ i ] );
++			return rsp.status < 0 ? rsp.status : -EPROTO;
++		}
++
++		m_nInFd = fds[ 0 ];
++		m_nOutFd = fds[ 1 ];
++		m_nDoorbellFd = fds[ 2 ];
++		m_ulInBytes = rsp.tensor_bytes;
++		m_ulOutBytes = rsp.head_bytes;
++		m_ulInAlloc = rsp.alloc_tensor;
++		m_ulOutAlloc = rsp.alloc_head;
++		m_ulPrepareNs = rsp.time_ns;
++
++		void *pMap = mmap( nullptr, 4096, PROT_READ | PROT_WRITE, MAP_SHARED, m_nDoorbellFd, 0 );
++		if ( pMap == MAP_FAILED )
++			return -errno;
++		m_pDoorbell = (npud_doorbell *)pMap;
++		m_uSeq = __atomic_load_n( &m_pDoorbell->rsp_seq, __ATOMIC_ACQUIRE );
++		return 0;
++	}
++
++	bool CNpudFgSession::Busy() const
++	{
++		return __atomic_load_n( &m_pDoorbell->rsp_seq, __ATOMIC_ACQUIRE ) != m_uSeq;
++	}
++
++	CNpudFgSession::RunResult CNpudFgSession::Run( uint64_t ulDeadlineNs, uint64_t *pulExecNs )
++	{
++		if ( !m_pDoorbell )
++			return RunResult::Failed;
++		if ( Busy() )
++			return RunResult::Busy;
++
++		npud_doorbell *db = m_pDoorbell;
++		const uint32_t uSeq = ++m_uSeq;
++		__atomic_store_n( &db->slot, 0u, __ATOMIC_RELAXED );
++		__atomic_store_n( &db->req_seq, uSeq, __ATOMIC_SEQ_CST );
++		if ( __atomic_load_n( &db->daemon_sleeping, __ATOMIC_SEQ_CST ) )
++			Futex( &db->req_seq, FUTEX_WAKE, 1, nullptr );
++
++		for ( ;; )
++		{
++			uint32_t uDone = __atomic_load_n( &db->rsp_seq, __ATOMIC_ACQUIRE );
++			if ( uDone == uSeq )
++				break;
++			const uint64_t ulNow = MonotonicNs();
++			if ( ulNow >= ulDeadlineNs )
++				return RunResult::Late;
++			const uint64_t ulLeft = ulDeadlineNs - ulNow;
++			timespec ts = { time_t( ulLeft / 1'000'000'000ull ), long( ulLeft % 1'000'000'000ull ) };
++			__atomic_store_n( &db->client_sleeping, 1u, __ATOMIC_SEQ_CST );
++			if ( __atomic_load_n( &db->rsp_seq, __ATOMIC_SEQ_CST ) == uDone )
++				Futex( &db->rsp_seq, FUTEX_WAIT, uDone, &ts );
++			__atomic_store_n( &db->client_sleeping, 0u, __ATOMIC_RELEASE );
++		}
++
++		if ( pulExecNs )
++			*pulExecNs = __atomic_load_n( &db->time_ns, __ATOMIC_ACQUIRE );
++		return __atomic_load_n( &db->status, __ATOMIC_ACQUIRE ) == 0 ? RunResult::Done : RunResult::Failed;
++	}
++
++	CNpudFgSession::~CNpudFgSession()
++	{
++		if ( m_pDoorbell )
++		{
++			__atomic_store_n( &m_pDoorbell->stop, 1u, __ATOMIC_SEQ_CST );
++			__atomic_add_fetch( &m_pDoorbell->req_seq, 1u, __ATOMIC_SEQ_CST );
++			Futex( &m_pDoorbell->req_seq, FUTEX_WAKE, 1, nullptr );
++			munmap( m_pDoorbell, 4096 );
++		}
++		for ( int fd : { m_nInFd, m_nOutFd, m_nDoorbellFd, m_nSocket } )
++			if ( fd >= 0 )
++				close( fd );
++	}
++}
+diff --git a/src/npud_client.hpp b/src/npud_client.hpp
+new file mode 100644
+index 0000000..dc2b243
+--- /dev/null
++++ b/src/npud_client.hpp
+@@ -0,0 +1,52 @@
++// A client of Phonewave's npud frame-generation session (INIT_FG and the
++// shared-memory doorbell, npud-proto.h). No QNN code: npud owns the runtime.
++#pragma once
++
++#include <cstddef>
++#include <cstdint>
++
++struct npud_doorbell;
++
++namespace gamescope
++{
++	class CNpudFgSession
++	{
++	public:
++		enum class RunResult { Done, Late, Busy, Failed };
++
++		CNpudFgSession() = default;
++		~CNpudFgSession();
++		CNpudFgSession( const CNpudFgSession & ) = delete;
++		CNpudFgSession &operator=( const CNpudFgSession & ) = delete;
++
++		// Connects to @denial-npud and makes a FG session for a flow of
++		// uFlowWidth x uFlowHeight (multiples of 32, at most 1024). Blocking:
++		// npud compiles the graph on first use (seconds), then reads its cache.
++		// Returns 0, or a negative errno (-ENOENT: npud has no RIFE weights).
++		int Init( uint32_t uFlowWidth, uint32_t uFlowHeight );
++
++		// Starts one run and waits until ulDeadlineNs (CLOCK_MONOTONIC). A late
++		// run keeps going in npud; until it ends, Run() returns Busy.
++		RunResult Run( uint64_t ulDeadlineNs, uint64_t *pulExecNs );
++
++		int InFd() const { return m_nInFd; }
++		int OutFd() const { return m_nOutFd; }
++		uint64_t InBytes() const { return m_ulInBytes; }
++		uint64_t OutBytes() const { return m_ulOutBytes; }
++		uint64_t InAlloc() const { return m_ulInAlloc; }
++		uint64_t OutAlloc() const { return m_ulOutAlloc; }
++		uint64_t PrepareNs() const { return m_ulPrepareNs; }
++
++	private:
++		bool Busy() const;
++
++		int m_nSocket = -1;
++		int m_nInFd = -1;
++		int m_nOutFd = -1;
++		int m_nDoorbellFd = -1;
++		npud_doorbell *m_pDoorbell = nullptr;
++		uint64_t m_ulInBytes = 0, m_ulOutBytes = 0, m_ulInAlloc = 0, m_ulOutAlloc = 0;
++		uint64_t m_ulPrepareNs = 0;
++		uint32_t m_uSeq = 0;
++	};
++}
+diff --git a/src/shaders/cs_npu_fg_copy.comp b/src/shaders/cs_npu_fg_copy.comp
+new file mode 100644
+index 0000000..4c8d19d
+--- /dev/null
++++ b/src/shaders/cs_npu_fg_copy.comp
+@@ -0,0 +1,12 @@
++#version 450
++// Copies the game's frame into an owned image: the next frame's "previous".
++#extension GL_GOOGLE_include_directive : require
++#include "npu_fg.h"
++layout(local_size_x = 8, local_size_y = 8) in;
++void main()
++{
++    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
++    if (any(greaterThanEqual(p, ivec2(u_size))))
++        return;
++    imageStore(dst, p, vec4(texelFetch(s_cur, p, 0).rgb, 1.0));
++}
+diff --git a/src/shaders/cs_npu_fg_pack.comp b/src/shaders/cs_npu_fg_pack.comp
+new file mode 100644
+index 0000000..a11ef0c
+--- /dev/null
++++ b/src/shaders/cs_npu_fg_pack.comp
+@@ -0,0 +1,30 @@
++#version 450
++// Downscales the previous and current frames into npud's FG input tensor:
++// [flow_h][flow_w][6] uint8, channels prev.rgb then cur.rgb (npud fg-graph.h).
++// One invocation writes two pixels, 12 bytes = 3 words; flow_w is even.
++#extension GL_GOOGLE_include_directive : require
++#include "npu_fg.h"
++layout(local_size_x = 8, local_size_y = 8) in;
++
++uint byte4(vec4 v)
++{
++    uvec4 b = uvec4(clamp(v, 0.0, 1.0) * 255.0 + 0.5);
++    return b.x | (b.y << 8) | (b.z << 16) | (b.w << 24);
++}
++
++void main()
++{
++    uvec2 q = gl_GlobalInvocationID.xy;
++    uint x0 = q.x * 2u;
++    if (x0 >= u_flow.x || q.y >= u_flow.y)
++        return;
++    vec2 inv = 1.0 / vec2(u_flow);
++    vec2 uv0 = (vec2(x0, q.y) + 0.5) * inv;
++    vec2 uv1 = (vec2(x0 + 1u, q.y) + 0.5) * inv;
++    vec3 a0 = texture(s_prev, uv0).rgb, b0 = texture(s_cur, uv0).rgb;
++    vec3 a1 = texture(s_prev, uv1).rgb, b1 = texture(s_cur, uv1).rgb;
++    uint base = (q.y * u_flow.x + x0) * 3u / 2u;
++    words[base + 0u] = byte4(vec4(a0, b0.r));
++    words[base + 1u] = byte4(vec4(b0.gb, a1.rg));
++    words[base + 2u] = byte4(vec4(a1.b, b1));
++}
+diff --git a/src/shaders/cs_npu_fg_warp.comp b/src/shaders/cs_npu_fg_warp.comp
+new file mode 100644
+index 0000000..05db5c6
+--- /dev/null
++++ b/src/shaders/cs_npu_fg_warp.comp
+@@ -0,0 +1,50 @@
++#version 450
++// Builds the t=0.5 frame from npud's FG output: [flow_h][flow_w][5] uint16,
++// real = (q - 32768) / 512: flow_0.xy, flow_1.xy in flow-grid pixels, mask logit
++// (npud fg-graph.h). Flow is upsampled bilinearly to the frame size; prev is
++// warped by flow_0, cur by flow_1, blended by sigmoid(mask).
++#extension GL_GOOGLE_include_directive : require
++#include "npu_fg.h"
++layout(local_size_x = 8, local_size_y = 8) in;
++
++float chan(uint px, uint c)
++{
++    uint k = px * 5u + c;
++    uint w = words[k >> 1u];
++    uint v = (k & 1u) != 0u ? (w >> 16u) : (w & 0xffffu);
++    return (float(v) - 32768.0) / 512.0;
++}
++
++void flowAt(uvec2 f, out vec4 fl, out float m)
++{
++    uint px = f.y * u_flow.x + f.x;
++    fl = vec4(chan(px, 0u), chan(px, 1u), chan(px, 2u), chan(px, 3u));
++    m = chan(px, 4u);
++}
++
++void main()
++{
++    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
++    if (any(greaterThanEqual(p, ivec2(u_size))))
++        return;
++    vec2 scale = vec2(u_flow) / vec2(u_size);
++    vec2 fp = clamp((vec2(p) + 0.5) * scale - 0.5, vec2(0.0), vec2(u_flow) - 1.0);
++    uvec2 f0 = uvec2(floor(fp));
++    uvec2 f1 = min(f0 + 1u, u_flow - 1u);
++    vec2 t = fp - vec2(f0);
++    vec4 l00, l10, l01, l11;
++    float m00, m10, m01, m11;
++    flowAt(f0, l00, m00);
++    flowAt(uvec2(f1.x, f0.y), l10, m10);
++    flowAt(uvec2(f0.x, f1.y), l01, m01);
++    flowAt(f1, l11, m11);
++    vec4 fl = mix(mix(l00, l10, t.x), mix(l01, l11, t.x), t.y);
++    float m = mix(mix(m00, m10, t.x), mix(m01, m11, t.x), t.y);
++    vec2 toFrame = vec2(u_size) / vec2(u_flow);
++    vec2 inv = 1.0 / vec2(u_size);
++    vec2 c = vec2(p) + 0.5;
++    vec3 w0 = texture(s_prev, (c + fl.xy * toFrame) * inv).rgb;
++    vec3 w1 = texture(s_cur, (c + fl.zw * toFrame) * inv).rgb;
++    float a = 1.0 / (1.0 + exp(-m));
++    imageStore(dst, p, vec4(w0 * a + w1 * (1.0 - a), 1.0));
++}
+diff --git a/src/shaders/npu_fg.h b/src/shaders/npu_fg.h
+new file mode 100644
+index 0000000..b69c1bc
+--- /dev/null
++++ b/src/shaders/npu_fg.h
+@@ -0,0 +1,10 @@
++// Shared layout of the NPU frame-interpolation passes (npu_interp.cpp).
++layout(binding = 0) uniform sampler2D s_prev;
++layout(binding = 1) uniform sampler2D s_cur;
++layout(binding = 2, rgba8) writeonly uniform image2D dst;
++layout(binding = 3, std430) buffer tensor_t { uint words[]; };
++
++layout(push_constant) uniform push_t {
++    uvec2 u_size;   // frame size
++    uvec2 u_flow;   // npud flow size (multiples of 32)
++};
+diff --git a/src/steamcompmgr.cpp b/src/steamcompmgr.cpp
+index 806e7c0..71f7f75 100644
+--- a/src/steamcompmgr.cpp
++++ b/src/steamcompmgr.cpp
+@@ -126,6 +126,7 @@ static const int g_nBaseCursorScale = 36;
+ 
+ #define GPUVIS_TRACE_IMPLEMENTATION
+ #include "gpuvis_trace_utils.h"
++#include "npu_interp.hpp"
+ 
+ LogScope xwm_log("xwm");
+ LogScope focus_log("focus");
+@@ -3514,6 +3515,8 @@ paint_all( global_focus_t *pFocus, bool async )
+ 		}
+ 	}
+ 
++	gamescope::NpuInterpProcess( &frameInfo );
++
+ 	if ( pConnector && pConnector->Present( &frameInfo, async ) != 0 )
+ 	{
+ 		return;
+@@ -10551,6 +10554,12 @@ steamcompmgr_main(int argc, char **argv)
+ 					pPaintFocus->cursor->UpdatePosition();
+ 			}
+ 
++			if ( pPaintFocus->focusWindow )
++			{
++				if ( commit_t *pNpuCommit = get_window_last_done_commit_peek( pPaintFocus->focusWindow ) )
++					gamescope::NpuInterpOnCommit( pNpuCommit->vulkanTex, vblank, g_SteamCompMgrVBlankTime.schedule.ulScheduledWakeupPoint );
++			}
++
+ 			if ( pPaintFocus->GetNestedHints() && !g_bForceRelativeMouse )
+ 			{
+ 				const bool bImageEmpty =
+@@ -10625,7 +10634,7 @@ steamcompmgr_main(int argc, char **argv)
+ 				{
+ 					case FlipType::Normal:
+ 					{
+-						bShouldPaint = vblank && ( hasRepaint || hasRepaintNonBasePlane || bForceSyncFlip );
++						bShouldPaint = vblank && ( hasRepaint || hasRepaintNonBasePlane || bForceSyncFlip || gamescope::NpuInterpWantsRepaint() );
+ 						break;
+ 					}
+ 

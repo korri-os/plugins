@@ -19,6 +19,7 @@ pkgs.runCommand "korri-gamescope-program-check"
     nativeBuildInputs = [
       pkgs.bun
       pkgs.python3
+      pkgs.stdenv.cc
     ];
   }
   ''
@@ -42,5 +43,15 @@ pkgs.runCommand "korri-gamescope-program-check"
     # korri#643: the command line's --framerate-limit survives every paint
     # (0009). README.md has the measurement; it needs a GPU and a compositor.
     grep -F 'g_nSteamCompMgrTargetFPS = g_nCommandLineTargetFPS;' ${patchedSource}/src/steamcompmgr.cpp
+    # 0010: NPU interpolation is off by default; its policy engages only at
+    # about 30 fps and falls back on misses. The npud path needs the phone.
+    grep -F -- '--npu-interpolate' ../help.txt
+    grep -F 'bool g_bNpuInterpolate = false;' ${patchedSource}/src/npu_interp.cpp
+    c++ -std=c++20 -Wall -Wextra -Werror -I${patchedSource}/src \
+      ${../plugins/gamescope/tests/npu-interp-policy.cpp} -o npu-interp-policy
+    ./npu-interp-policy
+    # The client uses no QNN header; only npud's MIT wire protocol is vendored.
+    if grep -rl -E 'include .Qnn|QnnInterface|QNN_API' ${patchedSource}/src; then exit 1; fi
+    grep -F 'MIT License' ${patchedSource}/src/npud-proto.h
     touch "$out"
   ''
